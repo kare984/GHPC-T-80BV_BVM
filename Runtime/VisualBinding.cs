@@ -1,0 +1,313 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using GHPC;
+using GHPC.Vehicle;
+using MelonLoader;
+using NWH.WheelController3D;
+using UnityEngine;
+
+namespace Kare.BV
+{
+    [DefaultExecutionOrder(1000)]
+    internal sealed class VisualBinding : MonoBehaviour
+    {
+        struct Original
+        {
+            public Renderer value;
+            public bool enabled, off;
+            public void Restore()
+            {
+                if (value == null)
+                    return;
+                value.enabled = enabled;
+                value.forceRenderingOff = off;
+            }
+        }
+        readonly List<Original> hidden = new List<Original>();
+        readonly List<Renderer> scan = new List<Renderer>();
+        readonly HashSet<Renderer> found = new HashSet<Renderer>();
+        Vehicle vehicle;
+        GameObject model;
+        CompositeView inspection;
+        Transform nativeTurret, nativeGun;
+        ExteriorRig art;
+        GroundFit fit;
+        StationBinding stations;
+        internal bool UsesScope(GHPC.Camera.CameraSlot slot, IUnit current) =>
+            ready && vehicle && ReferenceEquals(vehicle, current) && stations != null && stations.Uses(slot);
+        void OnDisable()
+        {
+            stations?.Suspend();
+            convoy?.Suspend();
+        }
+        SmokeTubes smoke;
+        InfraredLamp ir;
+        ConvoyLights convoy;
+        ThermalSurface surface;
+        AmmoInspectionMask ammoMask;
+        NativeHitMask nativeHits;
+        GameHitBinding gameHits;
+
+        RunningGear left, right;
+        float started, nextScan;
+        bool ready, reported;
+        int inspectionRendererCount = -1;
+        int detachedCount = -1;
+
+        string driver = "rig";
+        internal NativeHitMask HitMask => nativeHits;
+        public int NativeCount => hidden.Count;
+
+        public void Initialize(Vehicle owner, GameObject root, Transform t, Transform g, ExteriorRig rig)
+        {
+            vehicle = owner;
+            model = root;
+            nativeTurret = t;
+            nativeGun = g;
+            inspection = root.GetComponent<CompositeView>();
+            art = rig;
+            surface = new ThermalSurface(owner, root.transform);
+            fit = new GroundFit(owner.transform, rig.root);
+            left = new RunningGear(rig, "l");
+            right = new RunningGear(rig, "r");
+            ammoMask = new AmmoInspectionMask(owner, root.transform);
+            nativeHits = new NativeHitMask(owner, root.transform, ammoMask);
+            MelonLogger.Msg("[" + rig.Variant.Key + "] rigid armature bones=" + rig.Count + " meshes=" + rig.Variant.MeshCount);
+            started = Time.unscaledTime;
+            ir = new InfraredLamp(vehicle, rig);
+            convoy = new ConvoyLights(vehicle, rig);
+            stations = new StationBinding(vehicle, rig, this);
+            Refresh();
+            if (hidden.Count == 0)
+                throw new InvalidOperationException("No native exterior found");
+            HideOriginals();
+            NativeInspection.Step(inspection);
+            Pose(true);
+            stations.Step();
+            smoke = new SmokeTubes(vehicle, rig);
+            RoofStation.Attach(vehicle, rig["bone_mg_aa_h_01"].joint, rig["bone_mg_aa_v_01"].joint,
+                rig["emtr_mg_aa_flame_01"].joint, "NSVT", "roll_1", "roll_2");
+            gameHits = new GameHitBinding(owner, inspection);
+            ready = true;
+        }
+
+        bool Owned(Transform t) => t != null && t.IsChildOf(transform) && !t.IsChildOf(model.transform)
+            && t.GetComponentInParent<Vehicle>(true) == vehicle;
+
+        bool SetDriver(Transform t, Transform g, string kind)
+        {
+            if (!Owned(t) || !Owned(g) || t == g)
+                return false;
+            nativeTurret = t;
+            nativeGun = g;
+            driver = kind;
+            return true;
+        }
+
+        void ResolvePivots()
+        {
+            var scripts = transform.Find("---TURRET SCRIPTS---");
+            var primary = scripts == null ? null : scripts.GetComponent<AimablePlatform>();
+            if (primary != null && primary.Transform != null &&
+               SetDriver(primary.Transform, primary.Transform.Find("gun"), "primary"))
+                return;
+            foreach (var p in vehicle.GetComponentsInChildren<AimablePlatform>(true))
+            {
+                if (p == null || p.Transform == null || !p.isActiveAndEnabled)
+                    continue;
+                if (p.Transform.name == "TURRET" && SetDriver(p.Transform, p.Transform.Find("gun"), "platform"))
+                    return;
+            }
+            foreach (var s in vehicle.GetComponentsInChildren<SlewableTurret>(true))
+            {
+                if (s == null || s.Turret == null || s.Gun == null || s.Turret.name != "TURRET")
+                    continue;
+                if (SetDriver(s.Turret.transform, s.Gun.transform, "slew"))
+                    return;
+            }
+        }
+
+        void Refresh()
+        {
+            float now = Time.unscaledTime;
+            nextScan = now + (now - started < 4f ? .25f : 1.5f);
+            if (!reported || nativeTurret == null || nativeGun == null || driver == "rig")
+                ResolvePivots();
+            if (!reported || left.SourceCount < 6 || right.SourceCount < 6)
+            {
+                var wheels = vehicle.GetComponentsInChildren<WheelController>(true);
+                left.Bind(wheels, vehicle);
+                right.Bind(wheels, vehicle);
+            }
+            // Reconcile delayed attachments and LOD renderers on this vehicle only.
+            // Never suppress an effect renderer, world label, other unit or our own exterior.
+            found.Clear();
+            vehicle.GetComponentsInChildren<Renderer>(true, scan);
+            foreach (var r in scan)
+            {
+                if (r == null || (!(r is MeshRenderer) && !(r is SkinnedMeshRenderer)) ||
+                   r.gameObject.layer == 5 || !Owned(r.transform))
+                    continue;
+                if (r is MeshRenderer && r.GetComponent<MeshFilter>() == null)
+                    continue;
+                found.Add(r);
+            }
+            // AarVisual/AarModel can re-enable native crew markers and internal
+            // components. Track their explicit renderers even on special layers.
+            var interior = NativeInspection.Collect(vehicle, model.transform);
+            found.UnionWith(interior);
+            // Retain the masks and glass owned by the original optic slots.
+            found.RemoveWhere(r => r.GetComponentInParent<GHPC.Camera.CameraSlot>(true) != null && !interior.Contains(r));
+            var ammoCurrent = ammoMask?.Collect();
+            if (ammoCurrent != null)
+            {
+                found.RemoveWhere(r => ammoCurrent.ContainsKey(r) || AmmoInspectionMask.IsAmmoHierarchy(r));
+                // Transfer any already captured pooled objects to slot ownership.
+                for (int i = hidden.Count - 1; i >= 0; --i)
+                    if (ammoCurrent.ContainsKey(hidden[i].value) || AmmoInspectionMask.IsAmmoHierarchy(hidden[i].value))
+                    {
+                        hidden[i].Restore();
+                        hidden.RemoveAt(i);
+                    }
+            }
+            if (inspectionRendererCount != interior.Count)
+            {
+                inspectionRendererCount = interior.Count;
+                MelonLogger.Msg("[T80BV] native inspection renderers tracked=" + inspectionRendererCount);
+            }
+            ReconcileHidden(found);
+            if (ammoCurrent != null)
+                ammoMask.Refresh(ammoCurrent);
+            nativeHits?.Refresh();
+
+            scan.Clear();
+            found.Clear();
+        }
+
+        void ReconcileHidden(HashSet<Renderer> current)
+        {
+            int detached = 0;
+            for (int i = hidden.Count - 1; i >= 0; --i)
+            {
+                var original = hidden[i];
+                if (original.value != null && current.Remove(original.value))
+                    continue;
+                if (NativeInspection.KeepDetached(vehicle, model.transform, original.value))
+                {
+                    detached++;
+                    continue;
+                }
+                original.Restore();
+                hidden.RemoveAt(i);
+            }
+            if (detachedCount != detached)
+            {
+                detachedCount = detached;
+                MelonLogger.Msg("[T80BV] native detached renderers retained=" + detached);
+            }
+            foreach (var r in current)
+                hidden.Add(new Original { value = r, enabled = r.enabled, off = r.forceRenderingOff });
+        }
+
+        void HideOriginals()
+        {
+            foreach (var old in hidden)
+            {
+                var r = old.value;
+                if (r == null)
+                    continue;
+                NativeInspection.Suppress(r);
+            }
+        }
+
+        void Pose(bool initial)
+        {
+            if (nativeTurret == null || nativeGun == null)
+                return;
+            var yaw = art["bone_turret"];
+            yaw.Pose(Quaternion.AngleAxis(nativeTurret.localEulerAngles.y, Vector3.up));
+            Vector3 dir = yaw.joint.InverseTransformDirection(nativeGun.forward);
+            // Blender rest pose already depresses the barrel by 1.5 degrees.
+            float pitch = -Mathf.Atan2(dir.y, dir.z) * Mathf.Rad2Deg - 1.5f;
+            art["bone_gun"].Pitch(pitch);
+            ir?.Pose(pitch);
+        }
+
+        internal void BeforeFire()
+        {
+            if (!ready || !isActiveAndEnabled || !nativeTurret || !nativeGun || !model || !vehicle)
+                return;
+            Pose(false);
+            stations?.Align();
+        }
+
+        void LateUpdate()
+        {
+            if (!ready)
+                return;
+            if (model == null || vehicle == null)
+            {
+                Destroy(this);
+                return;
+            }
+            try
+            {
+                if (Time.unscaledTime >= nextScan)
+                    Refresh();
+                HideOriginals();
+                ammoMask?.Step();
+                nativeHits?.Step();
+                NativeInspection.Step(inspection);
+                surface.Step(inspection.Inspecting);
+                fit.Step(left, right, Time.deltaTime);
+                Pose(false);
+                stations?.Step();
+                gameHits?.StepInterior(nativeHits);
+                if (gameHits != null && gameHits.Failed)
+                {
+                    RestoreDamage();
+                }
+                gameHits?.Step();
+                ir?.Step(inspection.Inspecting || AarController.InAar || AarController.ShowXray);
+                convoy?.Step(inspection.Inspecting || AarController.InAar || AarController.ShowXray);
+                smoke?.Step(inspection.Inspecting || AarController.InAar);
+                if (!reported && Time.unscaledTime - started > 4f)
+                {
+                    reported = true;
+                    MelonLogger.Msg("[" + art.Variant.Key + "] wheel controllers " + left.SourceCount + "/" + right.SourceCount + " supports " + fit.Samples + " offset " + fit.Offset + " native=" + hidden.Count);
+                }
+            }
+            catch (Exception ex) { enabled = false; RestoreDamage(); MelonLogger.Error("[T80BV] animation " + ex); }
+        }
+
+        void RestoreDamage()
+        {
+            gameHits?.Release();
+            gameHits = null;
+            nativeHits?.Release();
+            nativeHits = null;
+        }
+        void OnDestroy()
+        {
+            ready = false;
+            stations?.Release();
+
+            smoke?.Release();
+            ir?.Release();
+            convoy?.Release();
+
+            foreach (var original in hidden)
+                original.Restore();
+            hidden.Clear();
+            gameHits?.Release();
+            nativeHits?.Release();
+            ammoMask?.Release();
+
+            left?.Release();
+            right?.Release();
+            if (model != null)
+                Destroy(model);
+        }
+    }
+}

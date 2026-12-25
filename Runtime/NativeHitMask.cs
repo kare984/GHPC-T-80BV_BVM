@@ -1,0 +1,233 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using GHPC.PhysicsHelpers;
+using GHPC.Utility;
+using GHPC.Vehicle;
+using HarmonyLib;
+using MelonLoader;
+using UnityEngine;
+
+namespace Kare.BV
+{
+    // Disable only the retired template's game raycast proxies. Physical driving,
+    // ground contacts, broadphase groups and replacement artwork are not edited.
+    internal sealed class NativeHitMask
+    {
+        sealed class Saved
+        {
+            internal bool enabled; internal RaycastColliderGroup group;
+        }
+        static readonly HashSet<NativeHitMask> masks = new HashSet<NativeHitMask>();
+        static readonly System.Reflection.FieldInfo members = AccessTools.Field(typeof(RaycastColliderGroup), "childColliders");
+        static readonly System.Reflection.FieldInfo children = AccessTools.Field(typeof(RaycastColliderGroup), "childGroups");
+        static readonly System.Reflection.FieldInfo state = AccessTools.Field(typeof(RaycastColliderGroup), "currentState");
+        static bool installed;
+        readonly Vehicle owner;
+        readonly Transform art;
+        readonly AmmoInspectionMask ammo;
+
+        readonly Dictionary<Collider, Saved> tracked = new Dictionary<Collider, Saved>();
+        readonly HashSet<RaycastColliderGroup> groups = new HashSet<RaycastColliderGroup>();
+        readonly List<RaycastColliderGroup> groupBuffer = new List<RaycastColliderGroup>();
+        readonly List<Collider> colliderBuffer = new List<Collider>();
+        readonly List<Collider> stale = new List<Collider>();
+        int last = -1;
+        internal IEnumerable<RaycastColliderGroup> Groups => groups;
+        internal IEnumerable<Collider> Members(RaycastColliderGroup group) =>
+            members.GetValue(group) as List<Collider> ?? Enumerable.Empty<Collider>();
+
+        internal static void Install(HarmonyLib.Harmony harmony)
+        {
+            if (installed)
+                return;
+            var enable = AccessTools.Method(typeof(RaycastColliderGroup), "EnableChildren");
+            if (enable == null || members == null || state == null)
+                throw new MissingMethodException("Game raycast group lifecycle unavailable");
+            harmony.Patch(enable, postfix: new HarmonyMethod(typeof(NativeHitMask), nameof(AfterEnable)));
+
+            installed = true;
+        }
+        internal NativeHitMask(Vehicle owner, Transform art, AmmoInspectionMask ammo)
+        {
+            if (!installed)
+                throw new InvalidOperationException("Native hit filter not installed");
+            this.owner = owner;
+            this.art = art;
+            this.ammo = ammo;
+            masks.Add(this);
+        }
+        bool Peer(Transform t)
+        {
+            var v = t ? t.GetComponentInParent<Vehicle>(true) : null;
+            return v && v != owner;
+        }
+        bool OwnGroup(RaycastColliderGroup g) => g && owner && art && !Peer(g.transform) &&
+            !g.transform.IsChildOf(art) && (groups.Contains(g) || g.GetComponentInParent<Vehicle>(true) == owner);
+        // Keep T-80B compartment boundaries, fuel, lower hull, suspension,
+        // fittings and all untouched equipment with their original systems.
+        // Only elements actually replaced by an authored BV mesh are masked.
+        static bool Replaced(Collider c)
+        {
+            switch (c.name)
+            {
+                case "16mm applique":
+                case "45mm plate":
+                case "50mm texolite insert":
+                case "60mm plate":
+                case "cheek inserts":
+                case "turret casting":
+                case "mantlet":
+                case "Gun_2A46-2":
+                case "Gun_Breach_Gun_Breach_BitsThatRecoil":
+                case "Gun_Breach_BitsThatDontRecoil":
+                case "MG_Coax_PKT_7.62mm":
+                case "Autoloader_MZ":
+                case "Luna":
+                case "Gun_Elevation_ManualDrive":
+                case "Turret_ManualDrive":
+                case "Gunner_Sight_1G42":
+                case "Gunner_Sight_TPN‑3‑49":
+                case "LRF hit zone":
+                case "Engine_GTD-1000TF":
+                case "Gearbox_001":
+                case "Gearbox_002":
+                case "Radiator_EngineOil_001":
+                case "Radiator_TransmissionOil_001":
+                case "Tracks_Left_001":
+                case "Tracks_Left_002":
+                    return true;
+                default:
+                    return c.name.StartsWith("hitzone ", StringComparison.Ordinal);
+            }
+        }
+        bool Eligible(Collider c) => owner && art && c && c.gameObject.layer == CodeUtils.LAYER_INDEX_RAYCAST_ONLY &&
+            !GameHitBinding.Owns(c) && !c.transform.IsChildOf(art) && !Peer(c.transform) && !(ammo?.OwnsHit(c) ?? false);
+        void Mask(Collider c, RaycastColliderGroup g)
+        {
+            if (!Eligible(c) || !Replaced(c))
+                return;
+            if (!tracked.TryGetValue(c, out var saved))
+                tracked[c] = saved = new Saved { enabled = c.enabled, group = g };
+            else if (g)
+                saved.group = g;
+            if (c.enabled)
+                c.enabled = false;
+        }
+        void MaskGroup(RaycastColliderGroup g)
+        {
+            if (!OwnGroup(g))
+                return;
+            groups.Add(g);
+            if (members.GetValue(g) is List<Collider> list)
+                foreach (var c in list)
+                    Mask(c, g);
+        }
+        void Forget(Collider c, RaycastColliderGroup current = null)
+        {
+            if (!tracked.TryGetValue(c, out var saved))
+                return;
+            tracked.Remove(c);
+            if (!c || ammo?.OwnsHit(c) == true)
+                return;
+            var g = current ? current : saved.group;
+            c.enabled = g && members.GetValue(g) is List<Collider> list && list.Contains(c) &&
+                state.GetValue(g) is RaycastColliderGroup.State s ? s == RaycastColliderGroup.State.Enabled : saved.enabled;
+        }
+        // At mission start GHPC can detach its hull/turret before our first
+        // Update. Its grouped raycast tree keeps the authoritative references.
+        // Follow this instance's tree only, never search by vehicle name.
+        void Gather(RaycastColliderGroup group)
+        {
+            if (!group || Peer(group.transform) || group.transform.IsChildOf(art))
+                return;
+            groups.Add(group);
+            if (!(children?.GetValue(group) is List<RaycastColliderGroup> nested))
+                return;
+            foreach (var child in nested)
+                if (child && !groups.Contains(child))
+                    Gather(child);
+        }
+        internal void Refresh()
+        {
+            if (!owner || !art)
+                return;
+            groups.RemoveWhere(g => !OwnGroup(g));
+            groupBuffer.Clear();
+            owner.GetComponentsInChildren(true, groupBuffer);
+            foreach (var g in groupBuffer)
+                if (OwnGroup(g))
+                    Gather(g);
+            var crew = owner.CrewManager;
+            if (crew && crew.CrewMembers != null)
+                foreach (var person in crew.CrewMembers)
+                {
+                    if (person == null || !person.BodyPartRegistry)
+                        continue;
+                    var group = person.BodyPartRegistry.GetComponentInParent<RaycastColliderGroup>(true);
+                    if (group && CodeUtils.GetParentUnitFollowAware(group.transform) == owner)
+                        Gather(group);
+                }
+            foreach (var g in groups)
+                MaskGroup(g);
+            colliderBuffer.Clear();
+            owner.GetComponentsInChildren(true, colliderBuffer);
+            foreach (var c in colliderBuffer)
+                if (Eligible(c) && c.GetComponentInParent<Vehicle>(true) == owner)
+                    Mask(c, null);
+            Step();
+            if (last != tracked.Count)
+            {
+                last = tracked.Count;
+                MelonLogger.Msg("[T80BV] template game hit filter masked=" + last + " enabled=" + EnabledCount() + " groups=" + groups.Count);
+            }
+        }
+        int EnabledCount()
+        {
+            int n = 0;
+            foreach (var c in tracked.Keys)
+                if (c && c.enabled)
+                    ++n;
+            return n;
+        }
+        internal void Step()
+        {
+            stale.Clear();
+            foreach (var entry in tracked)
+            {
+                var c = entry.Key;
+                if (!Eligible(c))
+                    stale.Add(c);
+                else if (c.enabled)
+                    c.enabled = false;
+            }
+            foreach (var c in stale)
+                Forget(c);
+            stale.Clear();
+        }
+        static void AfterEnable(RaycastColliderGroup __instance)
+        {
+            foreach (var mask in masks)
+            {
+                if (mask.OwnGroup(__instance))
+                    mask.MaskGroup(__instance);
+                else if (__instance && __instance.GetComponentInParent<Vehicle>(true) is Vehicle v && v && v != mask.owner &&
+                    members.GetValue(__instance) is List<Collider> list)
+                    foreach (var c in list)
+                        if (c && mask.tracked.ContainsKey(c))
+                            mask.Forget(c, __instance);
+                mask.Step();
+            }
+        }
+        internal void Release()
+        {
+            masks.Remove(this);
+            stale.Clear();
+            stale.AddRange(tracked.Keys);
+            foreach (var c in stale)
+                Forget(c);
+            stale.Clear();
+            groups.Clear();
+        }
+    }
+}
