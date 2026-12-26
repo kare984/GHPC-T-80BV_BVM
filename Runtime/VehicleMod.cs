@@ -14,7 +14,7 @@ using MelonLoader.Utils;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[assembly: MelonInfo(typeof(Kare.BV.VehicleMod), "T-80BV", "0.1.1", "kare984")]
+[assembly: MelonInfo(typeof(Kare.BV.VehicleMod), "T-80BV", "0.1.2", "kare984")]
 [assembly: MelonGame("Radian Simulations LLC", "GHPC")]
 
 namespace Kare.BV
@@ -44,6 +44,7 @@ namespace Kare.BV
                 AmmoInspectionMask.Install(HarmonyInstance);
                 NativeHitMask.Install(HarmonyInstance);
                 GameHitBinding.Install(HarmonyInstance);
+                ScopeRendering.Install(HarmonyInstance);
                 StationBinding.Install(HarmonyInstance);
                 RoofStation.Install(HarmonyInstance);
                 MainMagazine.Install(HarmonyInstance);

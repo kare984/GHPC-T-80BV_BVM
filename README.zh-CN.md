@@ -1,6 +1,6 @@
 # T-80BV · Gunner, HEAT, PC!
 
-[English](README.md) · [下载完整包 v0.1.1](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.1.1/T-80BV-0.1.1-full.zip) · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
+[English](README.md) · [下载完整包 v0.1.2](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.1.2/T-80BV-0.1.2-full.zip) · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
 
 **当前安装包只包含 T-80BV。** 后续计划将 T-80BVM 加入同一个安装包。
 
@@ -28,6 +28,13 @@
 | `"T80B to T80BV"` | 100 | 非展示任务中，按车替换原版 T-80B 的百分比。0 保留全部原车，独立生成仍有效 |
 | `ThermalHeight` | 180 | 炮手热像的垂直像素数。允许 90–4320，最高取屏幕高度。0 跟随屏幕原分辨率，其他无效数值回退到 180 |
 | `"Ammo Mode"` | "preset" | preset 从每类选一种，custom 逐弹种指定数量 |
+
+## 热像稳定与炮塔对位
+
+- 炮手热像跟随日镜稳定视线，去掉行驶中叠加的抖动和模糊。日镜和热像现在按最终镜头位置绘制景物，修复转动瞄具时的闪烁。
+- 热像保留 9 档变倍、白热和黑热。`[T80BV]` 下的 `ThermalHeight` 默认 180，可改为 360、720 或 0（跟随屏幕）。车长夜视和红外大灯仍单独控制。
+- 修正炮塔旋转时座圈露缝的问题。车体、炮塔、炮盾、炮管和履带的命中面跟随模型运动。车体复合区保持 500 KE / 700 CE，炮塔复合区保持 600 KE / 700 CE。
+- 在当前瞄具中按 **分划照明**（`Reticle Illumination`，默认 `I`）切换黑色和亮红色分划。夜间默认点亮，白天默认关闭。各瞄具独立记忆开关状态，按键跟随游戏设置。
 
 ## 观察与夜间照明
 
@@ -83,6 +90,6 @@
 .\build.ps1 -Bin "D:\Games\Gunner HEAT PC\Bin"
 ```
 
-构建脚本引用本机 GHPC 和 MelonLoader，输出 `Staging/Mods/T80BV.dll`。先用[同版本完整包](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.1.1/T-80BV-0.1.1-full.zip)安装网格与贴图，再替换 `Bin/Mods` 下的同名 DLL。GitHub 自动生成的源码包只包含编译所需的项目文件。
+构建脚本引用本机 GHPC 和 MelonLoader，输出 `Staging/Mods/T80BV.dll`。先用[同版本完整包](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.1.2/T-80BV-0.1.2-full.zip)安装网格与贴图，再替换 `Bin/Mods` 下的同名 DLL。GitHub 自动生成的源码包只包含编译所需的项目文件。
 
 KARE 制作的 GHPC 非官方模组。游戏及第三方素材的权利归各自权利人所有。

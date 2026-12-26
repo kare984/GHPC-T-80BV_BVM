@@ -73,6 +73,7 @@ namespace Kare.BV
         readonly FireControlSystem fcs;
         readonly GunnerThermal thermal;
         readonly SightDisplay display = new SightDisplay();
+        readonly ReticleLight illumination = new ReticleLight();
         readonly List<PostMeshComp> original = new List<PostMeshComp>();
         readonly List<bool> enabled = new List<bool>();
         readonly List<Canvas> indicators = new List<Canvas>();
@@ -177,7 +178,7 @@ namespace Kare.BV
         }
         internal void Step()
         {
-            thermal?.Resize();
+            thermal?.Step();
             if (guns.Count < 2)
                 Register();
             if (recoil > 0)
@@ -223,11 +224,7 @@ namespace Kare.BV
                 code.Contains("3BK") || code.Contains("HEAT") ? 2 : code.Contains("3OF") || code.Contains("HE-") ? 1 : 0;
             var feed = gun ? gun.Feed : null;
             bool loaded = feed && feed.AmmoTypeInBreech != null && !feed.Reloading && !feed.Cycling;
-            var reticle = eye.PairedOptic ? eye.PairedOptic.reticleMesh : null;
-            float light = 0;
-            if (eye == day && reticle && !reticle.disableIllumination)
-                reticle.GetLight(ReticleTree.Light.Type.NightIllumination, out light);
-            display.Show(cam.fieldOfView, fcs.CurrentRange, eye == night, mode, fcs.ReportedRange, fcs.RangeInvalid || fcs.FcsFault, loaded, light > 0);
+            display.Show(cam.fieldOfView, fcs.CurrentRange, eye == night, mode, fcs.ReportedRange, fcs.RangeInvalid || fcs.FcsFault, loaded, eye == day && illumination.Read(eye));
         }
         internal void Suspend()
         {

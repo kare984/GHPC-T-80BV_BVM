@@ -1,6 +1,6 @@
 # T-80BV · Gunner, HEAT, PC!
 
-[简体中文](README.zh-CN.md) · [Download the full package v0.1.1](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.1.1/T-80BV-0.1.1-full.zip) · [Release notes](CHANGELOG.md) · [Report an issue](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
+[简体中文](README.zh-CN.md) · [Download the full package v0.1.2](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.1.2/T-80BV-0.1.2-full.zip) · [Release notes](CHANGELOG.md) · [Report an issue](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
 
 **This release contains only the T-80BV.** We plan to add the T-80BVM to the same package in a future update.
 
@@ -27,6 +27,13 @@ Start the game once, exit, and edit the existing `[T80BV]` section in `UserData/
 | `"T80B to T80BV"` | 100 | Replacement percentage. Set to 0 to keep all stock units and retain direct T80BV spawns |
 | `ThermalHeight` | 180 | Vertical thermal pixels. At 16∶9, 180 gives 320 × 180, 360 gives 640 × 360, and 720 gives 1280 × 720. Enter 0 for screen resolution. Values from 90 to 4320 are capped at screen height. Other integers revert to 180 |
 | `"Ammo Mode"` | "preset" | Select one type per category, or set "custom" to specify individual quantities |
+
+## Stabilized thermal view and turret fit
+
+- The thermal sight follows the stabilized day sight without extra driving shake or blur. Both sights now render scenery from the final camera position to prevent flicker while traversing.
+- Both channels retain nine zoom steps. The thermal view keeps both polarities and its original soft image. Set `ThermalHeight` under `[T80BV]` to 180 (default), 360, 720 or 0 for screen resolution. Commander night vision and the IR lamp remain independent.
+- Corrected the turret pivot to close the gap above the ring during traverse. Hit surfaces now follow the hull, turret, mantlet, barrel and tracks. Composite ratings remain 500 KE / 700 CE for the hull and 600 KE / 700 CE for the turret.
+- Press **Reticle Illumination** (default `I`) in the active sight to switch between dark and illuminated red markings. Illumination starts on at night and off by day. Each sight remembers its own setting and uses your GHPC key binding.
 
 ## Crew stations
 
@@ -73,6 +80,6 @@ Install the .NET 8 SDK. In PowerShell, run the following from the repository roo
 .\build.ps1 -Bin "D:\Games\Gunner HEAT PC\Bin"
 ```
 
-The build reads GHPC and MelonLoader references from that folder and writes `Staging/Mods/T80BV.dll`. Install the matching [full ZIP](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.1.1/T-80BV-0.1.1-full.zip) for meshes and textures, then replace the DLL in `Bin/Mods`. GitHub source archives contain the build inputs only.
+The build reads GHPC and MelonLoader references from that folder and writes `Staging/Mods/T80BV.dll`. Install the matching [full ZIP](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.1.2/T-80BV-0.1.2-full.zip) for meshes and textures, then replace the DLL in `Bin/Mods`. GitHub source archives contain the build inputs only.
 
 An unofficial GHPC mod by KARE. Game and third-party assets belong to their respective owners.

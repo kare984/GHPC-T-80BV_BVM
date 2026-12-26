@@ -64,13 +64,59 @@ namespace Kare.BV
         }
         bool OwnGroup(RaycastColliderGroup g) => g && owner && art && !Peer(g.transform) &&
             !g.transform.IsChildOf(art) && (groups.Contains(g) || g.GetComponentInParent<Vehicle>(true) == owner);
-        // Keep T-80B compartment boundaries, fuel, lower hull, suspension,
-        // fittings and all untouched equipment with their original systems.
-        // Only elements actually replaced by an authored BV mesh are masked.
-        static bool Replaced(Collider c)
+        bool fittedHull;
+        internal void UseFittedHull()
+        {
+            fittedHull = true;
+            Refresh();
+        }
+
+        // Only the raycast surfaces rebuilt on our rig are superseded.
+        bool Replaced(Collider c)
         {
             switch (c.name)
             {
+                case "side plate variable":
+                case "side plate variable002":
+                case "lower glacis":
+                case "hull rear":
+                    return fittedHull;
+                case "hull floor":
+                case "hull upper":
+                case "skirt":
+                case "skirt 1":
+                case "mud flap":
+                case "mud flap 1":
+                case "mud flap 2":
+                case "mud flap 3":
+                case "tinwork":
+                case "tinwork001":
+                case "ZIP box":
+                case "ZIP box001":
+                case "plow":
+                case "plow attachments top":
+                case "plow attachments bottom":
+                case "sight armour":
+                case "sight hood":
+                case "night sight armour":
+                case "Commander_Cupola_Ring":
+                case "Commander_Periscope_TNPA-65A_001":
+                case "Commander_Periscope_TNPA-65A_002":
+                case "Commander_Sight_TKN-3M":
+                case "Commnader_Periscope_TNPO-160_001":
+                case "Commnader_Periscope_TNPO-160_002":
+                case "Gunner_Periscope_TNPA-65A_001":
+                case "Driver_Periscope_TNPO-160_001":
+                case "Driver_Periscope_TNPO-160_002":
+                case "Driver_Periscope_TNPO-160_003":
+                case "peri armour":
+                case "gunner's hatch":
+                case "hatch":
+                case "TurretRingNotSureAboutTheCrossection":
+                case "IdlerWheel_001":
+                case "IdlerWheel_002":
+                case "SprocketWheel_001":
+                case "SprocketWheel_002":
                 case "16mm applique":
                 case "45mm plate":
                 case "50mm texolite insert":
@@ -98,7 +144,8 @@ namespace Kare.BV
                 case "Tracks_Left_002":
                     return true;
                 default:
-                    return c.name.StartsWith("hitzone ", StringComparison.Ordinal);
+                    return c.name.StartsWith("hitzone ", StringComparison.Ordinal) ||
+                        c.name.StartsWith("RoadWheel_", StringComparison.Ordinal);
             }
         }
         bool Eligible(Collider c) => owner && art && c && c.gameObject.layer == CodeUtils.LAYER_INDEX_RAYCAST_ONLY &&

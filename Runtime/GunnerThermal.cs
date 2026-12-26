@@ -16,14 +16,18 @@ namespace Kare.BV
         readonly NightVisionType vision;
         readonly bool onlyNight, custom, mechanical, polarity;
         readonly int w, h;
-        readonly float blur;
+        readonly float blur, vibrationBlur, vibrationShake;
+        OpticAlignment alignment;
+        bool azimuth, elevation;
+        readonly Quaternion localRotation;
         readonly float defaultFov;
         readonly float[] otherFovs;
         readonly bool aspect, freeZoom, wrap;
         readonly FilterMode filtering;
         readonly Material blit;
-        readonly UsableOptic optic;
-        readonly PostProcessVolume alt, green;
+        UsableOptic optic;
+        readonly PostProcessVolume green;
+        PostProcessVolume alt;
         readonly float weight;
         int width, height;
 
@@ -41,12 +45,9 @@ namespace Kare.BV
             blit = eye.FLIRBlitMaterialOverride;
             polarity = eye.CanToggleFlirPolarity;
             blur = eye.BaseBlur;
-            optic = eye.GetComponent<UsableOptic>();
-            if (optic)
-            {
-                alt = optic.AltNightPost;
-                optic.AltNightPost = null;
-            }
+            vibrationBlur = eye.VibrationBlurScale;
+            vibrationShake = eye.VibrationShakeMultiplier;
+            localRotation = eye.transform.localRotation;
             green = eye.GetComponentInChildren<PostProcessVolume>(true);
             if (green)
             {
@@ -73,14 +74,48 @@ namespace Kare.BV
             eye.DoMechanicalFLIR = false;
             eye.FLIRBlitMaterialOverride = null;
             eye.FLIRFilterMode = FilterMode.Bilinear;
+            // The thermal sensor's pixel grid defines the image quality.
+            // Do not add the former night tube's driving blur or shake.
+            eye.VibrationBlurScale = 0f;
+            eye.VibrationShakeMultiplier = 0f;
             eye.BaseBlur = 0;
-            Resize();
+            Step();
             MelonLogger.Msg("[T80BV] gunner FLIR linked " + (eye.OverrideFLIRResolution ? eye.FLIRWidth + "x" + eye.FLIRHeight : "native") + " polarity=dual");
         }
-        internal void Resize()
+        void RestoreOptic()
+        {
+            if (!optic)
+                return;
+            optic.Alignment = alignment;
+            optic.RotateAzimuth = azimuth;
+            optic.RotateElevation = elevation;
+            optic.AltNightPost = alt;
+        }
+
+        internal void Step()
         {
             if (!eye)
                 return;
+            // UsableOptic registers with the slot in Start. Its component
+            // can be on a different object from the CameraSlot transform.
+            var registered = eye.PairedOptic;
+            if (registered && registered != optic)
+            {
+                RestoreOptic();
+                optic = registered;
+                alignment = optic.Alignment;
+                azimuth = optic.RotateAzimuth;
+                elevation = optic.RotateElevation;
+                alt = optic.AltNightPost;
+                optic.AltNightPost = null;
+            }
+            var reference = day ? day.PairedOptic : null;
+            if (optic && reference && optic.FCS && reference.FCS == optic.FCS)
+            {
+                optic.Alignment = reference.Alignment;
+                optic.RotateAzimuth = reference.RotateAzimuth;
+                optic.RotateElevation = reference.RotateElevation;
+            }
             int sw = Screen.width, sh = Screen.height;
             if (width == sw && height == sh)
                 return;
@@ -103,8 +138,7 @@ namespace Kare.BV
                 day.NightSightAtNightOnly = onlyNight;
             if (green)
                 green.weight = weight;
-            if (optic)
-                optic.AltNightPost = alt;
+            RestoreOptic();
             if (!eye)
                 return;
             if (eye.FovIndex > (otherFovs?.Length ?? 0))
@@ -122,6 +156,9 @@ namespace Kare.BV
             eye.DoMechanicalFLIR = mechanical;
             eye.FLIRBlitMaterialOverride = blit;
             eye.CanToggleFlirPolarity = polarity;
+            eye.transform.localRotation = localRotation;
+            eye.VibrationBlurScale = vibrationBlur;
+            eye.VibrationShakeMultiplier = vibrationShake;
             eye.BaseBlur = blur;
         }
     }

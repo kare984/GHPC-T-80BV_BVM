@@ -280,6 +280,7 @@ namespace Kare.BV
                     boundaries = cells.Where(c => c.CompareTag("Compartment")).ToArray();
                     BuildFuel(cells);
                     BindSeats();
+                    BindVariableSkin(cells, mask);
                     bound = true;
                     MelonLogger.Msg("[" + view.Rig.Variant.Key + "] [Interior] crew=3 zones=" + crewCount + " gear=" + gear.Count +
                         " fuel=" + fuelCount + " seats=" + seats.Count + " occupied=" + seats.Count(x => x.round.target));

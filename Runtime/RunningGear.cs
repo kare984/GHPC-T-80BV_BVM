@@ -306,6 +306,7 @@ namespace Kare.BV
                 }
                 track.vertices = vertices;
                 track.RecalculateBounds();
+                UpdateBelt();
             }
             float distance = Motion.Travel(delta, n == 0 ? 0f : speed / n, dt);
             if (distance == 0f && !dirty)
@@ -325,6 +326,61 @@ namespace Kare.BV
             renderer.SetPropertyBlock(properties);
         }
 
+
+        // The collision belt is a closed strip with one station per authored
+        // edge. Share the axle interpolation with the tread vertices. Ignore
+        // sub-centimetre residuals so a parked vehicle never recooks at rest.
+        MeshCollider beltHit;
+        Mesh beltMesh;
+        Vector3[] beltRest, beltPose;
+        Motion.Blend[] beltWeights;
+        float[] lastHeight, lastTravel;
+
+        internal void AttachBelt(MeshCollider value)
+        {
+            beltHit = value;
+            beltMesh = value.sharedMesh;
+            beltRest = beltMesh.vertices;
+            beltPose = (Vector3[])beltRest.Clone();
+            beltWeights = new Motion.Blend[beltRest.Length];
+            lastHeight = new float[applied.Length];
+            lastTravel = new float[applied.Length];
+            int axleCount = applied.Length;
+            for (int i = 0; i < beltRest.Length; ++i)
+            {
+                var v = beltRest[i];
+                beltWeights[i] = Motion.TrackBlend(v.y, v.z, stations, centers[axleCount].z, centers[axleCount + 1].z);
+            }
+            beltHit.cookingOptions = MeshColliderCookingOptions.UseFastMidphase;
+        }
+
+        void UpdateBelt()
+        {
+            if (!beltHit || !beltMesh)
+                return;
+            bool moved = false;
+            for (int j = 0; j < applied.Length; ++j)
+            {
+                float dy = applied[j] - lastHeight[j], dz = longitudinal[j] - lastTravel[j];
+                if (dy * dy + dz * dz > .008f * .008f)
+                    moved = true;
+            }
+            if (!moved)
+                return;
+            for (int j = 0; j < applied.Length; ++j)
+            {
+                lastHeight[j] = applied[j];
+                lastTravel[j] = longitudinal[j];
+            }
+            for (int j = 0; j < beltPose.Length; ++j)
+            {
+                beltPose[j].y = beltRest[j].y + beltWeights[j].Offset(applied);
+                beltPose[j].z = beltRest[j].z + beltWeights[j].Offset(longitudinal);
+            }
+            beltMesh.vertices = beltPose;
+            beltMesh.RecalculateBounds();
+            beltHit.sharedMesh = beltMesh;
+        }
 
         public void Release()
         {

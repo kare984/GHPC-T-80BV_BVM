@@ -32,6 +32,8 @@ namespace Kare.BV
         CompositeView inspection;
         Transform nativeTurret, nativeGun;
         ExteriorRig art;
+        Quaternion intoRing, fromRing;
+        float gunRestPitch;
         GroundFit fit;
         StationBinding stations;
         internal bool UsesScope(GHPC.Camera.CameraSlot slot, IUnit current) =>
@@ -67,6 +69,13 @@ namespace Kare.BV
             nativeGun = g;
             inspection = root.GetComponent<CompositeView>();
             art = rig;
+            // The bottom edge is a circle in the authored bearing plane. The
+            // forward bone lies in that plane, not in the horizontal hull plane.
+            var forward = rig["bone_turret"].axis;
+            var bore = rig["bone_gun"].axis;
+            fromRing = Quaternion.LookRotation(forward, Vector3.up);
+            intoRing = Quaternion.Inverse(fromRing);
+            gunRestPitch = -Mathf.Atan2(bore.y, bore.z) * Mathf.Rad2Deg;
             surface = new ThermalSurface(owner, root.transform);
             fit = new GroundFit(owner.transform, rig.root);
             left = new RunningGear(rig, "l");
@@ -89,6 +98,7 @@ namespace Kare.BV
             RoofStation.Attach(vehicle, rig["bone_mg_aa_h_01"].joint, rig["bone_mg_aa_v_01"].joint,
                 rig["emtr_mg_aa_flame_01"].joint, "NSVT", "roll_1", "roll_2");
             gameHits = new GameHitBinding(owner, inspection);
+            gameHits.AttachBelts(left, right);
             ready = true;
         }
 
@@ -226,10 +236,13 @@ namespace Kare.BV
             if (nativeTurret == null || nativeGun == null)
                 return;
             var yaw = art["bone_turret"];
-            yaw.Pose(Quaternion.AngleAxis(nativeTurret.localEulerAngles.y, Vector3.up));
-            Vector3 dir = yaw.joint.InverseTransformDirection(nativeGun.forward);
-            // Blender rest pose already depresses the barrel by 1.5 degrees.
-            float pitch = -Mathf.Atan2(dir.y, dir.z) * Mathf.Rad2Deg - 1.5f;
+            // Resolve the game direction in the tilted race. Both the rendered
+            // shell and all its local contact frames inherit this one rotation.
+            var direction = intoRing * yaw.joint.parent.InverseTransformDirection(nativeGun.forward);
+            float heading = Mathf.Atan2(direction.x, direction.z) * Mathf.Rad2Deg;
+            yaw.Pose(fromRing * Quaternion.AngleAxis(heading, Vector3.up) * intoRing);
+            var dir = yaw.joint.InverseTransformDirection(nativeGun.forward);
+            float pitch = -Mathf.Atan2(dir.y, dir.z) * Mathf.Rad2Deg - gunRestPitch;
             art["bone_gun"].Pitch(pitch);
             ir?.Pose(pitch);
         }
@@ -240,6 +253,7 @@ namespace Kare.BV
                 return;
             Pose(false);
             stations?.Align();
+            gameHits?.Step();
         }
 
         void LateUpdate()

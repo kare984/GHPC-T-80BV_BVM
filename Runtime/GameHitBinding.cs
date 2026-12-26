@@ -104,6 +104,7 @@ namespace Kare.BV
             if (view)
                 view.CompositeBound = false;
             ReleaseInterior();
+            ReleaseVariableSkin();
             ReleaseLayers();
             ReleaseKontakt();
             foreach (var c in proxies)
