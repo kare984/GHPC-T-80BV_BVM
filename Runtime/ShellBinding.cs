@@ -46,6 +46,13 @@ namespace Kare.BV
                     for (int j = 0; j < length; j++)
                         f[j] = r.ReadInt32();
                     var mesh = Section(id, v, f);
+                    // The lamp mesh uses the moving housing's pivot. Keep its reflector
+                    // and back faces out of the penetration path.
+                    if (role == "Lamp")
+                    {
+                        shells.Add(id, Plate(id, rig.Mesh(frame), Vector3.zero, Quaternion.identity, mesh, ke, ce, angle));
+                        continue;
+                    }
                     if (role == "Track") role = "";
                     if (role == "Variable")
                     {
@@ -68,7 +75,6 @@ namespace Kare.BV
                 shells.Add(id, c);
                 return c;
             }
-            Art("Searchlight", "ex_lantern_05", 1);
             for (int side = 0; side < 2; ++side)
             {
                 string suffix = side == 0 ? "l" : "r", label = side == 0 ? "Left" : "Right";

@@ -2,6 +2,12 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Releases](https://github.com/kare984/GHPC-T-80BV_BVM/releases)
 
+## v0.1.3
+
+- 红外大灯的命中面随灯体转动。移除旧灯罩的重叠判定，单发穿过灯壳时只算一次命中。
+
+- The IR searchlight now has a single hit surface that follows the housing. A round passing through it no longer strikes the old cover and internal reflector as well.
+
 ## v0.1.2
 
 - 炮手热像跟随日镜稳定视线，去掉行驶中叠加的抖动和模糊。日镜和热像现在按最终镜头位置绘制景物，修复转动瞄具时的闪烁。

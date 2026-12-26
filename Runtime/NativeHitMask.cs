@@ -129,6 +129,7 @@ namespace Kare.BV
                 case "Gun_Breach_BitsThatDontRecoil":
                 case "MG_Coax_PKT_7.62mm":
                 case "Autoloader_MZ":
+                case "luna cover --r--":
                 case "Luna":
                 case "Gun_Elevation_ManualDrive":
                 case "Turret_ManualDrive":
