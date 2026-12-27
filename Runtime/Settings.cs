@@ -10,7 +10,7 @@ namespace Kare.BV
     {
         const string Name = "T80BV";
         static MelonPreferences_Category group;
-        static MelonPreferences_Entry<int> chance, thermalHeight, modernChance;
+        static MelonPreferences_Entry<int> chance, thermalHeight, modernChance, remoteChance;
         static MelonPreferences_Entry<bool> upgrade;
         static MelonPreferences_Entry<string> commanderKey, takeoverKey, language, panelLanguage;
         static MelonPreferences_Entry<bool> panelEnabled, dialEnabled;
@@ -19,11 +19,21 @@ namespace Kare.BV
         internal static string PanelLanguage => SosnaHud.Language(panelLanguage.Value);
         internal static string CommanderLanguage => string.IsNullOrWhiteSpace(language.Value) ||
             string.Equals(language.Value.Trim(), "FCS", StringComparison.OrdinalIgnoreCase) ? PanelLanguage : SosnaHud.Language(language.Value);
-        static MagazinePlan.Profile bvAmmo, bvmAmmo;
-        internal static MagazinePlan.Profile Magazine(VehicleVariant model) => model.Modern ? bvmAmmo : bvAmmo;
+        static MelonPreferences_Entry<string> remoteKey, overrideKey, machineGunKey, rmLanguage, rmCommanderLanguage;
+        static MelonPreferences_Entry<bool> enableAI, rmPanel, rmDial;
+        internal static bool AllowRemoteAI => enableAI.Value;
+        internal static CommanderKeys.Pair RemoteBinding => CommanderKeys.Remote(remoteKey.Value, overrideKey.Value, machineGunKey.Value);
+        internal static string RemoteLanguage => SosnaHud.Language(rmLanguage.Value);
+        internal static string RemoteWindowLanguage => string.IsNullOrWhiteSpace(rmCommanderLanguage.Value) ||
+            string.Equals(rmCommanderLanguage.Value.Trim(), "FCS", StringComparison.OrdinalIgnoreCase) ? RemoteLanguage : SosnaHud.Language(rmCommanderLanguage.Value);
+        internal static bool RemotePanel => rmPanel.Value;
+        internal static bool RemoteDial => rmDial.Value;
+        static MagazinePlan.Profile bvAmmo, bvmAmmo, bvrmAmmo;
+        internal static MagazinePlan.Profile Magazine(VehicleVariant model) => model.Remote ? bvrmAmmo : model.Modern ? bvmAmmo : bvAmmo;
         internal static bool Reinforced => upgrade.Value;
         internal static CommanderKeys.Pair CommanderBinding => CommanderKeys.Get(commanderKey.Value, takeoverKey.Value);
         internal static int BvmChance => Math.Max(0, Math.Min(100, modernChance.Value));
+        internal static int BvrmChance => Math.Max(0, Math.Min(100, remoteChance.Value));
         internal static int ThermalHeight
         {
             get
@@ -43,7 +53,7 @@ namespace Kare.BV
             bvAmmo = new MagazinePlan.Profile(group, VehicleVariant.BV);
             const string Modern = "T80BVM";
             var modern = MelonPreferences.CreateCategory(Modern);
-            modernChance = modern.CreateEntry("T80B to T80BVM", 0, description: "以小队为单位替换原版 T-80B，0 至 100。两车合计超过 100 时按比例分配，均为 100 时整队等概率选其一。设为 0 仍可单独生成。");
+            modernChance = modern.CreateEntry("T80B to T80BVM", 0, description: "以小队为单位替换原版 T-80B，0 至 100。系列合计超过 100 时按比例分配，整队统一。设为 0 仍可单独生成。");
             upgrade = modern.CreateEntry("Upgraded Relikt", false, description: "默认使用化石原件，true 使用升级件，外观、爆反和格栅随新车同步切换。");
             commanderKey = modern.CreateEntry(CommanderKeys.View, CommanderKeys.ViewDefault, description: CommanderKeys.ViewHint);
             takeoverKey = modern.CreateEntry(CommanderKeys.Control, CommanderKeys.ControlDefault, description: CommanderKeys.ControlHint);
@@ -52,6 +62,19 @@ namespace Kare.BV
             panelEnabled = modern.CreateEntry("FCS Panel Enabled", true, description: "炮手火控面板与车长观察镜状态窗。");
             dialEnabled = modern.CreateEntry("Turret Azimuth Enabled", true, description: "显示炮塔方向指示器。");
             bvmAmmo = new MagazinePlan.Profile(modern, VehicleVariant.BVM);
+            const string Remote = "T80BVRM";
+            var remote = MelonPreferences.CreateCategory(Remote);
+            remoteChance = remote.CreateEntry("T80B to T80BVRM", 0, description: "原版 T-80B 小队替换权重 0 至 100。与 BV 和 BVM 合计超过 100 时按比例抽取，整队统一。设为 0 仍可独立生成。");
+            remoteKey = remote.CreateEntry(CommanderKeys.View, CommanderKeys.ViewDefault, description: "逗号进出车长窗，T 切换日光和热像。填写独立的 Unity KeyCode。");
+            overrideKey = remote.CreateEntry(CommanderKeys.Control, CommanderKeys.ControlDefault, description: CommanderKeys.ControlHint);
+            machineGunKey = remote.CreateEntry("Commander NSVT Key", "Slash", description: "主键盘 / 在车长窗内切换遥控机枪和观察。与主炮接管互斥，填写独立的 Unity KeyCode。");
+            enableAI = remote.CreateEntry("Commander NSVT AI", true, description: "允许车长在玩家离开观察窗后使用机枪，限已发现且无遮挡的敌方步兵和轻型车辆。");
+            rmLanguage = remote.CreateEntry("FCS Panel Language", "ZH", description: "1G46 仪表语言。ZH 中文，EN English，RU Русский。");
+            rmCommanderLanguage = remote.CreateEntry("Commander Sight Language", "FCS", description: "车长窗语言。FCS 跟随炮手，或填 ZH、EN、RU。");
+            rmPanel = remote.CreateEntry("FCS Panel Enabled", true, description: "显示炮手与车长的仪表和状态窗。");
+            rmDial = remote.CreateEntry("Turret Azimuth Enabled", true, description: "显示炮塔方向指示器。");
+            RemotePreferences.Register(remote);
+            bvrmAmmo = new MagazinePlan.Profile(remote, VehicleVariant.BVRM);
             try
             {
                 string path = Path.Combine(MelonEnvironment.UserDataDirectory, "MelonPreferences.cfg");
@@ -60,6 +83,8 @@ namespace Kare.BV
                     group.SaveToFile(false);
                 if (!file.ContainsKey(Modern) || modern.Entries.Any(e => !file.GetSubTable(Modern).ContainsKey(e.Identifier)))
                     modern.SaveToFile(false);
+                if (!file.ContainsKey(Remote) || remote.Entries.Any(e => !file.GetSubTable(Remote).ContainsKey(e.Identifier)))
+                    remote.SaveToFile(false);
             }
             catch (Exception ex) { MelonLogger.Warning("[T80BV] preferences " + ex.Message); }
         }

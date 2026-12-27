@@ -164,18 +164,19 @@ namespace Kare.BV
             return entry != null && registered.TryGetValue(entry, out var owner) && owner == model;
         }
         static bool Showcase => SceneManager.GetSceneByName(ShowcasePolicy.Scene).isLoaded;
-        static bool Eligible(string key) => key == VehicleVariant.BV.Template && Settings.Chance + Settings.BvmChance > 0;
+        static bool Eligible(string key) => key == VehicleVariant.BV.Template && Settings.Chance + Settings.BvmChance + Settings.BvrmChance > 0;
         // Roll once for a platoon. Only replace the original T-80B entries.
-        // Explicitly selected units stay intact even when both weights are 100.
-        internal static string[] Draw(string[] keys, int bv, int bvm, Random random)
+        // Explicitly selected units stay intact even when all weights are 100.
+        internal static string[] Draw(string[] keys, int bv, int bvm, int bvrm, Random random)
         {
-            int total = bv + bvm;
+            int total = bv + bvm + bvrm;
             if (total == 0 || keys == null || Array.IndexOf(keys, VehicleVariant.BV.Template) < 0)
                 return keys;
             int roll = random.Next(Math.Max(total, 100));
             if (roll >= total)
                 return keys;
-            string id = roll < bv ? VehicleVariant.BV.Key : VehicleVariant.BVM.Key;
+            string id = roll < bv ? VehicleVariant.BV.Key :
+                roll < bv + bvm ? VehicleVariant.BVM.Key : VehicleVariant.BVRM.Key;
             var result = (string[])keys.Clone();
             for (int i = 0; i < keys.Length; i++)
                 if (keys[i] == VehicleVariant.BV.Template)
@@ -186,7 +187,7 @@ namespace Kare.BV
         {
             if (Showcase)
                 return keys;
-            var result = Draw(keys, Settings.Chance, Settings.BvmChance, rng);
+            var result = Draw(keys, Settings.Chance, Settings.BvmChance, Settings.BvrmChance, rng);
             if (!ReferenceEquals(result, keys))
                 MelonLogger.Msg("[T80BV] platoon " + string.Join(",", keys) + " -> " + string.Join(",", result));
             return result;

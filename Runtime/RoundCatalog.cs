@@ -133,7 +133,7 @@ namespace Kare.BV
                 (shot.Info.Name != "3OF26EDKV HE-FRAG AB" && shot.Info.Name != "3OF82 HE-FRAG AB"))
                 return;
             var magazine = shot.Shooter.GetComponent<MainMagazine>();
-            if (!magazine || !magazine.Gun || !magazine.Gun.FCS || magazine.Gun.GetComponentInParent<GHPC.Vehicle.Vehicle>()?.UniqueName != VehicleVariant.BVM.Key)
+            if (!magazine || !magazine.Gun || !magazine.Gun.FCS || VehicleVariant.Find(magazine.Gun.GetComponentInParent<GHPC.Vehicle.Vehicle>()?.UniqueName)?.Modern != true)
                 return;
             float range = magazine.Gun.FCS.CurrentRange;
             var info = (AmmoType)copy.Invoke(shot.Info, null);
@@ -148,7 +148,7 @@ namespace Kare.BV
             // Prefer initialized assets and the game's own earlier loaded copy.
             // Never take a variant supplied under the same name by a different mod.
             var all = Templates();
-            bool modern = vehicleKey == VehicleVariant.BVM.Key;
+            bool modern = VehicleVariant.Find(vehicleKey)?.Modern == true;
             string Basis(string id)
             {
                 if (modern)

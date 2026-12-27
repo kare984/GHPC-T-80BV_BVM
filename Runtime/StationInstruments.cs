@@ -105,9 +105,9 @@ namespace Kare.BV
             float height = rack.width * .4f;
             var f = new Face(new Rect(rack.x, rack.y - height - .012f * Height, rack.width, height), lang, "StationSelector");
             f.Mark(26, 29, 9f, f.T("ОБЗОР", "OBS", "观察"));
-            f.Mark(74, 29, 9f, state == 2 ? f.T("БЛОК", "HOLD", "闭锁") : f.T("ДУБЛ", "CTRL", "接管"));
-            if (state != 1) f.Light(26, 13, 5.2f, Busy);
-            if (state != 0) f.Light(74, 13, 5.2f, state == 1 ? Go : Stop);
+            f.Mark(74, 29, 9f, state == 3 ? f.T("НСВТ", "NSVT", "机枪") : state == 2 ? f.T("БЛОК", "HOLD", "闭锁") : f.T("ДУБЛ", "CTRL", "接管"));
+            if (state != 1 && state != 3) f.Light(26, 13, 5.2f, Busy);
+            if (state != 0) f.Light(74, 13, 5.2f, state == 1 || state == 3 ? Go : Stop);
         }
 
         enum Chamber { Ready, Loading, Empty, Hold, Fault, Unknown }
@@ -230,10 +230,11 @@ namespace Kare.BV
         }
 
         static void ServicePanel(string lang, float margin, bool night, bool rangeValid, bool stabs, float speed,
-            Transform hull, Transform turret, WeaponSystem weapon, int selector)
+            Transform hull, Transform turret, WeaponSystem weapon, int selector, bool remote)
         {
-            bool panel = Settings.PanelEnabled, dial = Settings.DialEnabled;
-            if (Width - (288f / 202f) * Height < .329f * Height)
+            bool panel = remote ? Settings.RemotePanel : Settings.PanelEnabled;
+            bool dial = remote ? Settings.RemoteDial : Settings.DialEnabled;
+            if (remote ? GuardBank : Width - (288f / 202f) * Height < .329f * Height)
             {
                 float unit = Mathf.Min(.94f * Height / 460f, Width * .95f / 564f);
                 float w = 460 * unit;
@@ -241,9 +242,9 @@ namespace Kare.BV
                 float y = .9765f * Height - 10 * unit;
                 var sw = new Face(new Rect(panel || dial ? left + 464 * unit : (Width - 100 * unit) * .5f,
                     y, 100 * unit, 20 * unit), lang, "StationDispatch");
-                var color = selector == 1 ? Go : selector == 2 ? Stop : Busy;
+                var color = selector == 1 || selector == 3 ? Go : selector == 2 ? Stop : Busy;
                 sw.Light(15, 10, 4.2f, color);
-                sw.Mark(55, 10, 9.25f, selector == 1 ? sw.T("ДУБЛ", "CTRL", "接 管") :
+                sw.Mark(55, 10, 9.25f, selector == 3 ? sw.T("НСВТ", "NSVT", "机 枪") : selector == 1 ? sw.T("ДУБЛ", "CTRL", "接 管") :
                     selector == 2 ? sw.T("БЛОК", "HOLD", "闭 锁") : sw.T("ОБЗОР", "OBS", "观 察"),
                     new Color(.96f, .825f, .54f));
                 if (!panel && !dial)
@@ -289,7 +290,7 @@ namespace Kare.BV
             b.Mark(50, 11, 8.7f, b.T("КОНТРОЛЬ", "SYSTEMS", "系 统 状 态"));
             b.Mark(20, 47, 8.35f, b.T("ССУ", "STAB", "稳定"));
             b.Mark(50, 47, 8.35f, b.T("ДАЛ", "LRF", "测距"));
-            b.Mark(80, 47, 8.35f, b.T("НОЧ", "NV", "夜视"));
+            b.Mark(80, 47, 8.35f, remote ? b.T("ТПВ", "IR", "热像") : b.T("НОЧ", "NV", "夜视"));
             if (stabs) b.Light(20, 30, 5.9f, Go);
             if (rangeValid) b.Light(50, 30, 5.9f, Go);
             if (night) b.Light(80, 30, 5.9f, Busy);

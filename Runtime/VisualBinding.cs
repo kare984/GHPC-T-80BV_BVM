@@ -30,6 +30,8 @@ namespace Kare.BV
         Vehicle vehicle;
         GameObject model;
         CompositeView inspection;
+        RemoteArena protection;
+        LaserWarning receiver;
         Transform nativeTurret, nativeGun;
         ExteriorRig art;
         Quaternion intoRing, fromRing;
@@ -57,6 +59,7 @@ namespace Kare.BV
         int inspectionRendererCount = -1;
         int detachedCount = -1;
 
+        TurretSeparation separation;
         string driver = "rig";
         internal NativeHitMask HitMask => nativeHits;
         public int NativeCount => hidden.Count;
@@ -84,7 +87,8 @@ namespace Kare.BV
             nativeHits = new NativeHitMask(owner, root.transform, ammoMask);
             MelonLogger.Msg("[" + rig.Variant.Key + "] rigid armature bones=" + rig.Count + " meshes=" + rig.Variant.MeshCount);
             started = Time.unscaledTime;
-            ir = new InfraredLamp(vehicle, rig);
+            if (!rig.Variant.Remote)
+                ir = new InfraredLamp(vehicle, rig);
             convoy = new ConvoyLights(vehicle, rig);
             stations = new StationBinding(vehicle, rig, this);
             Refresh();
@@ -96,9 +100,22 @@ namespace Kare.BV
             stations.Step();
             smoke = new SmokeTubes(vehicle, rig);
             RoofStation.Attach(vehicle, rig["bone_mg_aa_h_01"].joint, rig["bone_mg_aa_v_01"].joint,
-                rig["emtr_mg_aa_flame_01"].joint, "NSVT", "roll_1", "roll_2");
+                rig["emtr_mg_aa_flame_01"].joint, "NSVT", "roll_1", "roll_2", rig.Variant.Remote);
+            if (rig.Variant.Remote)
+            {
+                protection = owner.gameObject.AddComponent<RemoteArena>();
+                protection.Bind(owner, inspection);
+                receiver = owner.gameObject.AddComponent<LaserWarning>();
+                receiver.Owner = owner;
+            }
             gameHits = new GameHitBinding(owner, inspection);
             gameHits.AttachBelts(left, right);
+            foreach (var part in owner.GetComponentsInChildren<GHPC.Effects.DetachableParent>(true))
+                if (part.Transform == nativeTurret && nativeTurret != null)
+                {
+                    separation = new TurretSeparation(owner, part, rig);
+                    break;
+                }
             ready = true;
         }
 
@@ -233,7 +250,7 @@ namespace Kare.BV
 
         void Pose(bool initial)
         {
-            if (nativeTurret == null || nativeGun == null)
+            if (separation?.InFlight == true || nativeTurret == null || nativeGun == null)
                 return;
             var yaw = art["bone_turret"];
             // Resolve the game direction in the tilted race. Both the rendered
@@ -249,7 +266,7 @@ namespace Kare.BV
 
         internal void BeforeFire()
         {
-            if (!ready || !isActiveAndEnabled || !nativeTurret || !nativeGun || !model || !vehicle)
+            if (!ready || separation?.InFlight == true || !isActiveAndEnabled || !nativeTurret || !nativeGun || !model || !vehicle)
                 return;
             Pose(false);
             stations?.Align();
@@ -267,6 +284,7 @@ namespace Kare.BV
             }
             try
             {
+                separation?.Sync();
                 if (Time.unscaledTime >= nextScan)
                     Refresh();
                 HideOriginals();
@@ -276,6 +294,7 @@ namespace Kare.BV
                 surface.Step(inspection.Inspecting);
                 fit.Step(left, right, Time.deltaTime);
                 Pose(false);
+                separation?.RecordPose();
                 stations?.Step();
                 gameHits?.StepInterior(nativeHits);
                 if (gameHits != null && gameHits.Failed)
@@ -305,6 +324,7 @@ namespace Kare.BV
         void OnDestroy()
         {
             ready = false;
+            separation?.Dispose();
             stations?.Release();
 
             smoke?.Release();
@@ -316,6 +336,8 @@ namespace Kare.BV
             hidden.Clear();
             gameHits?.Release();
             nativeHits?.Release();
+            if (protection) Destroy(protection);
+            if (receiver) Destroy(receiver);
             ammoMask?.Release();
 
             left?.Release();

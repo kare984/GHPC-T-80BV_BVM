@@ -197,7 +197,17 @@ namespace Kare.BV
             Bind("drive_turret_h", "Turret_ManualDrive");
             Bind("drive_turret_v", "Gun_Elevation_ManualDrive");
             Bind("optic_gun", "Gunner_Sight_1G42");
-            if (view.Rig.Variant.Modern)
+            if (view.Rig.Variant.Remote)
+            {
+                Bind("optic_turret_03", "Gunner_Sight_TPN‑3‑49");
+                var arena = owner.GetComponent<RemoteArena>();
+                arena.Sensor = Independent("aps_sensor_01");
+                foreach (var slot in arena.Slots)
+                    slot.State.Health = Independent(slot.Anchor.Model.Replace("_xray", ""));
+                Independent("auxiliary_power_unit");
+                Independent("optic_turret_07");
+            }
+            else if (view.Rig.Variant.Modern)
                 Connect(shells["Auxiliary housing"], equipment["Gunner_Sight_TPN‑3‑49"]);
             else
             {
@@ -209,7 +219,8 @@ namespace Kare.BV
             Connect(shells["Barrel"], equipment["Gun_2A46-2"]);
             Connect(shells["Left track"], equipment["Tracks_Left_001"]);
             Connect(shells["Right track"], equipment["Tracks_Left_002"]);
-            Connect(shells["Searchlight"], equipment["Luna"]);
+            if (!view.Rig.Variant.Remote)
+                Connect(shells["Searchlight"], equipment["Luna"]);
             Connect(shells["Window"], equipment["LRF hit zone"]);
             // Both final drives share one exported mesh but have distinct game state.
             var gear = view.InteriorArt["transmission_xray"];

@@ -40,7 +40,7 @@ namespace Kare.BV
         static Texture2D Raster(ReticleSO tree, bool day, float fov, int width, int height)
         {
             var pixels = new Color32[width * height];
-            float scale = Scale(day, fov, height);
+            float scale = Scale(day || tree.name.StartsWith("BVRM_"), fov, height);
             var color = new Color32(255, 255, 255, 255);
             foreach (var plane in tree.planes)
                 foreach (var element in plane.elements)
@@ -87,7 +87,7 @@ namespace Kare.BV
         {
             if (tree == null)
                 return;
-            string key = tree.name + "/" + Screen.width + "/" + Screen.height + "/" + (day ? fov.ToString("F3") : "TV");
+            string key = tree.name + "/" + Screen.width + "/" + Screen.height + "/" + (day || tree.name.StartsWith("BVRM_") ? fov.ToString("F3") : "TV");
             if (!cache.TryGetValue(key, out var texture))
             {
                 if (cache.Count >= 4)

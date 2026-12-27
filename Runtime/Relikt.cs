@@ -50,9 +50,9 @@ namespace Kare.BV
                 });
                 blocks.Add(armor);
             }
-            if (blocks.Count != (rig.Kit == 2 ? 83 : 41) || grids != (rig.Kit == 2 ? 13 : 0))
+            if (blocks.Count != (rig.Variant.Remote ? 34 : rig.Kit == 2 ? 83 : 41) || grids != (rig.Kit == 2 ? 13 : 0))
                 throw new InvalidDataException("Relikt assembly count");
-            MelonLogger.Msg("[T80BVM] Relikt kit=" + rig.Kit + " modules=" + blocks.Count + " slats=" + grids);
+            MelonLogger.Msg("[" + rig.Variant.Key + "] Relikt kit=" + rig.Kit + " modules=" + blocks.Count + " slats=" + grids);
         }
     }
 }

@@ -1,12 +1,12 @@
-# T-80BV / T-80BVM · Gunner, HEAT, PC!
+# T-80BV / T-80BVM / T-80BVRM · Gunner, HEAT, PC!
 
-[English](README.md) · [下载完整包 v0.2.0](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.2.0/T-80BV-BVM-0.2.0-full.zip) · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
+[English](README.md) · [下载完整包 v0.3.0](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.0/T-80BV-BVM-0.3.0-full.zip) · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
 
-**T-80BV 与 T-80BVM 现在可以分别选择。** 同一个模组提供两辆车，在展示场可直接对比原版 T-80B、BV 和 BVM。任务默认用 BV 替换 T-80B。想让两种车型都有机会出现，请把 BVM 替换率也设为 100%。
+**新增独立载具 T-80BVRM。** 在展示场并排查看三款车，也可以在任务中按小队替换原版 T-80B。首次安装默认只启用 BV 替换。要试 BVRM，可直接生成 `T80BVRM`，或在下方配置中将 BVRM 设为 100、BV 和 BVM 设为 0。
 
-BV 使用 1G42 日镜与早期低清热像，车长有夜视和红外大灯。BVM 使用松树 U 和化石爆反。按 `,` 进入 BVM 车长观察窗。广角下能看到炮塔前部，按 `.` 后才接管主炮。
+BV 保留早期炮手热像。BVM 配备松树 U 和两套可选化石爆反。BVRM 使用独立的 1G46 分划，炮手和车长都能切换热像。三车外表增加磨损细节。游戏判定炮塔脱离时，炮塔外观和火炮随之移动，战后回放也会跟随。
 
-[![靶场上的 T-80BV，点击查看 4K 原图](docs/images/t80bv.jpg)](docs/images/t80bv-4k.jpg)
+[![试车场的 T-80BVRM，点击查看 4K 原图](docs/images/bvrm.jpg)](docs/images/bvrm-4k.jpg)
 
 *点击上图查看 3840 × 2160 实机原图。测试环境为 Windows x64、GHPC `0.1.0-alpha+20261222` 和 MelonLoader `0.7.1`。*
 
@@ -14,19 +14,20 @@ BV 使用 1G42 日镜与早期低清热像，车长有夜视和红外大灯。BV
 
 安装 [MelonLoader](https://github.com/LavaGang/MelonLoader/releases) 后，使用上方链接下载带有 `-full.zip` 后缀的完整包。
 
-将发行包中的 `Mods` 合并到 GHPC 的 `Bin`。退出游戏后更新同名文件，并保留以下三项的相对位置。
+将发行包中的 `Mods` 合并到 GHPC 的 `Bin`。退出游戏后更新同名文件，并保留以下四项的相对位置。
 
 - `Mods/T80BV.dll`
 - `Mods/T80BV/`
 - `Mods/T80BVM/`
+- `Mods/T80BVRM/`
 
 需要本机的 GHPC 和 MelonLoader。车体、瞄具和弹药设置均可独立加载，无需安装其他载具模组。不要把源码包、测试插件或模型工程放进 Mods。
 
-任务编辑或独立生成时使用 `T80BV` 或 `T80BVM`。两车均可单独使用，不需要安装 B3A。请保留完整资源目录。
+独立生成名称为 `T80BV`、`T80BVM`、`T80BVRM`。请保留三个资源目录。
 
 ## 任务替换
 
-首次运行后，退出游戏编辑 `UserData/MelonPreferences.cfg`。修改在新生成的车辆上生效。下面仅列出两个配置段中的替换率。
+首次运行后，退出游戏编辑 `UserData/MelonPreferences.cfg`。修改在新生成的车辆上生效。下面仅列出三个配置段中的替换率。
 
 ~~~toml
 [T80BV]
@@ -34,9 +35,41 @@ BV 使用 1G42 日镜与早期低清热像，车长有夜视和红外大灯。BV
 
 [T80BVM]
 "T80B to T80BVM" = 0
+
+[T80BVRM]
+"T80B to T80BVRM" = 0
 ~~~
 
-**每个小队只抽一次。** 两项分别取 0–100，合计不足 100 时余下的概率保留 T-80B。合计超过 100 时按比例分配。两项都是 100 时，三辆 T-80B 会整队换成 BV 或整队换成 BVM，各占一半机会。编队中的其他车型不变。展示场和手动生成不受影响。
+**每个小队只抽一次。** 三项分别取 0–100。合计不足 100 时，余下概率保留 T-80B。合计超过 100 时按比例抽取。三项都设成 100 时，整队换成同一种车，每种机会为三分之一。小队中原有的其他车型不变，展示场和独立生成不受影响。
+
+## T-80BVRM
+
+按主键盘逗号进车长窗。先观察，再选择接管主炮或操作机枪。车长和炮手都有日光和热像。炮手使用独立的 1G46 日光与热像分划，支持稳相和变倍，需手动跟踪目标。
+
+| 按键 | 车长操作 |
+| --- | --- |
+| `,` | 进出观察窗。车长塔跟随视线，进入时主炮保持原来的控制方式。 |
+| `T` | 在日光与热像间切换，保留当前操作模式。 |
+| `.` | 接管或交还主炮。主炮选中且接管指示亮时可操炮。 |
+| `/` | 在观察窗内切换稳定式 12.7 毫米 NSVT。使用车长窗瞄准，主炮接管和机枪操作互斥。 |
+
+在 `[T80BVRM]` 中，`"Commander Sight Key"`、`"Commander Takeover Key"` 和 `"Commander NSVT Key"` 对应 `"Comma"`、`"Period"` 和 `"Slash"`。改键时选三个不同的 Unity KeyCode。`"Commander NSVT AI"` 默认为 `true`，允许车长离窗时使用 NSVT 对付乘员已发现且无遮挡的敌方步兵、卡车和装甲输送车。进入车长窗后，观察、操作机枪和接管主炮都会暂停自动射击。设为 `false` 只保留手动控制。
+
+### 竞技场 M 与激光告警
+
+| 炮手日光，右侧发射后剩 28 发 | 车长观察窗，左侧再发射后剩 27 发 |
+| :---: | :---: |
+| [![右侧扇区剩 4 发](docs/images/bvrm-right.jpg)](docs/images/bvrm-right.jpg) | [![左右扇区各剩 4 发](docs/images/bvrm-left.jpg)](docs/images/bvrm-left.jpg) |
+
+- **左表看余弹。** 箭头指向炮塔正前方。29 枚拦截弹按发射孔朝向分区，亮绿灯的弹位可用，刚发射的弹位亮琥珀色 1.5 秒后熄灭。发射即消耗，受损弹位也会从余量中扣除。扇区数字是该方向余量，机械计数窗是总余量。没有发射孔的方向留空。盘面表示弹位分布，实际能否拦截还取决于来弹及设置。
+- **右表看照射。** 以车体正前方为基准，红灯指示激光来源，多个来源时亮起多源灯。告警保留约 4 秒。使用游戏烟幕键发射两组烟雾弹，每组四发。
+- **设置。** `"Arena Panel Enabled"` 控制余弹盘显示，`"Arena Enabled"` 控制系统开关。`"Arena Speed Mode"` 填 `"Range"` 使用速度区间，填 `"Bands"` 使用三档概率。参数单独保存在 `[T80BVRM]`。`"Laser Warning Enabled"` 与 `"Laser Warning Sound"` 分别控制告警与声音。仪表支持中文 `ZH`、英文 `EN`、俄文 `RU`，车长、竞技场和告警面板可用 `FCS` 跟随仪表语言。
+
+### 配弹与防护
+
+BVRM 与下文 BVM 的 12 种弹药和预设数量相同。初始装载为 3BM60 × 18、3BK29M × 8、3OF26 × 8、9M119M1 × 4，共 38 发，含膛内一发。独立调整时，在 `[T80BVRM]` 下使用 `"BVRM Ammo Mode"`、`"BVRM Preset APFSDS"` 或 `"BVRM Custom 3BM60"` 等 `BVRM` 前缀选项。`"BVRM Ammo Mode" = "custom"` 时各弹种总数须为 1–38 发。
+
+采用 BVRM 专用的车内布局、受击面和固定的化石爆反。车体和炮塔复合区的游戏数值与 BV、BVM 相同。BVM 的改装选项仅作用于 BVM。
 
 ## T-80BVM
 
@@ -79,11 +112,13 @@ BV 使用 1G42 日镜与早期低清热像，车长有夜视和红外大灯。BV
 
 ## T-80BV
 
+[![T-80BV](docs/images/t80bv.jpg)](docs/images/t80bv-4k.jpg)
+
 以下选项保留在 `[T80BV]` 下。
 
 | 配置项 | 默认值 | 调整方法 |
 | --- | --- | --- |
-| `"T80B to T80BV"` | 100 | 任务中整队换为 BV 的权重。两车都设为 0 时保留原车 |
+| `"T80B to T80BV"` | 100 | 任务中整队换为 BV 的权重。三车都设为 0 时保留原车 |
 | `ThermalHeight` | 180 | 炮手热像的垂直像素数。允许 90–4320，最高取屏幕高度。0 跟随屏幕原分辨率，其他无效数值回退到 180 |
 | `"Ammo Mode"` | "preset" | preset 从每类选一种，custom 逐弹种指定数量 |
 
@@ -133,7 +168,7 @@ BV 使用 1G42 日镜与早期低清热像，车长有夜视和红外大灯。BV
 
 ## 停用
 
-退出游戏，将 `Mods/T80BV.dll`、`Mods/T80BV` 和 `Mods/T80BVM` 移到 Mods 目录以外。可以保留配置以便下次使用。无需改写原版文件或其他模组的配置。
+退出游戏，将 `Mods/T80BV.dll`、`Mods/T80BV`、`Mods/T80BVM` 和 `Mods/T80BVRM` 移到 Mods 目录以外。可以保留配置以便下次使用。无需改写原版文件或其他模组的配置。
 
 | 炮手镜玻璃与帆布罩 | NSVT 与 K-10T |
 | :---: | :---: |
@@ -149,6 +184,6 @@ BV 使用 1G42 日镜与早期低清热像，车长有夜视和红外大灯。BV
 .\build.ps1 -Bin "D:\Games\Gunner HEAT PC\Bin"
 ```
 
-构建脚本引用本机 GHPC 和 MelonLoader，输出 `Staging/Mods/T80BV.dll`。先用[同版本完整包](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.2.0/T-80BV-BVM-0.2.0-full.zip)安装网格与贴图，再替换 `Bin/Mods` 下的同名 DLL。GitHub 自动生成的源码包只包含编译所需的项目文件。
+构建脚本引用本机 GHPC 和 MelonLoader，输出 `Staging/Mods/T80BV.dll`。先用[同版本完整包](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.0/T-80BV-BVM-0.3.0-full.zip)安装网格与贴图，再替换 `Bin/Mods` 下的同名 DLL。GitHub 自动生成的源码包只包含编译所需的项目文件。
 
 KARE 制作的 GHPC 非官方模组。游戏及第三方素材的权利归各自权利人所有。

@@ -65,6 +65,8 @@ namespace Kare.BV
                 int index = int.Parse(name.Substring(name.StartsWith("H") ? 1 : 2, 2));
                 return index % 2 == 0 ? new Color(.29f, .59f, .67f) : new Color(.77f, .66f, .48f);
             }
+            if (name.StartsWith("aps_ammo_"))
+                return new Color(.86f, .63f, .31f);
             if (name.StartsWith("ammo_"))
                 return new Color(.90f, .51f, .18f);
             if (name.StartsWith("SL_"))

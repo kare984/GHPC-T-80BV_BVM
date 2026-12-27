@@ -10,7 +10,7 @@ using Salvo = GHPC.Equipment.VehicleSmokeManager.SmokePattern;
 
 namespace Kare.BV
 {
-    // Ports 09..16 on BV and 01..08 on BVM use the measured open rings.
+    // Ports 09..16 on BV and 01..08 on BVM and BVRM use the measured open rings.
     internal sealed class SmokeTubes
     {
         readonly System.Collections.Generic.Dictionary<FieldInfo, object> saved = new System.Collections.Generic.Dictionary<FieldInfo, object>();
@@ -30,7 +30,31 @@ namespace Kare.BV
         VehicleSmokeManager manager;
         Slot[] previous, installed;
         Salvo[] patterns;
-        bool failed;
+        bool failed, crewLinked;
+        static readonly FieldInfo Crew = typeof(VehicleSmokeManager).GetField("_smokeGrenadeCrewBrains", flags),
+            Positions = typeof(VehicleSmokeManager).GetField("_smokeGrenadeRequiredCrewPositions", flags);
+        static readonly MethodInfo ResolveCrew = typeof(VehicleSmokeManager).GetMethod("GetCrewBrainsArrayFromFlag", flags);
+        static bool HasCrew(object value)
+        {
+            return value is Array entries && entries.Cast<object>().Any(item => item != null);
+        }
+
+        void LinkCrew()
+        {
+            // A runtime spawn may initialize smoke before the crew is available.
+            // Rebind the very same crew positions and retain native casualty checks.
+            if (Crew == null || Positions == null || ResolveCrew == null ||
+                HasCrew(Crew.GetValue(manager)))
+            {
+                crewLinked = true;
+                return;
+            }
+            if (!vehicle.CrewManager) return;
+            var crew = ResolveCrew.Invoke(manager, new[] { Positions.GetValue(manager) });
+            if (!HasCrew(crew)) return;
+            Change("_smokeGrenadeCrewBrains", crew);
+            crewLinked = true;
+        }
         float next;
         internal SmokeTubes(Vehicle owner, ExteriorRig frame)
         {
@@ -63,6 +87,11 @@ namespace Kare.BV
                     MelonLogger.Warning("[" + rig.Variant.Key + "] Smoke rack unavailable: " + ex.Message);
                     return;
                 }
+            }
+            if (!crewLinked && manager && Time.unscaledTime >= next)
+            {
+                next = Time.unscaledTime + .4f;
+                LinkCrew();
             }
             for (int i = 0; i < installed.Length; i++)
             {
@@ -163,6 +192,7 @@ namespace Kare.BV
                 Groups.SetValue(manager, patterns);
             }
             installed = null;
+            crewLinked = false;
             foreach (var t in mounts)
                 if (t)
                     UnityEngine.Object.Destroy(t.gameObject);

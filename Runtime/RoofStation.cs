@@ -22,7 +22,7 @@ namespace Kare.BV
     // One station per model, with its own feed and camera. Only the immutable
     // ammunition definitions, sounds and muzzle effects come from the game.
     [DefaultExecutionOrder(8000)]
-    internal sealed class RoofStation : MonoBehaviour
+    internal sealed partial class RoofStation : MonoBehaviour
     {
         internal const string SightName = "K-10T reflex sight";
         const int Belt = 50, SpareBelts = 10;
@@ -120,6 +120,8 @@ namespace Kare.BV
         {
             if (!mounts.TryGetValue(__instance, out var s))
                 return true;
+            if (s && s.remote)
+                return s.driving && !AarController.InAar;
             if (!s || !s.Selected || !__1 || __2 || AarController.InAar)
                 return false;
             var input = PlayerInput.Instance;
@@ -134,7 +136,7 @@ namespace Kare.BV
         static bool AllowManualAim(FireControlSystem __instance) =>
             !mounts.TryGetValue(__instance, out var s) || (s && s.Selected && s.sight && s.sight.IsActive && !AarController.InAar);
         static bool AllowFire(WeaponSystem __instance) =>
-            !guns.TryGetValue(__instance, out var s) || (s && s.Selected && !AarController.InAar);
+            !guns.TryGetValue(__instance, out var s) || (s && (s.remote ? s.pressing : s.Selected) && !AarController.InAar);
 
         // Solve each rod/sleeve pair in the rotating base's local frame.
         // Both ends retain their modelled lengths and pin locations, even
@@ -142,7 +144,7 @@ namespace Kare.BV
         sealed class Support
         {
             readonly Transform rod, sleeve, boot;
-            readonly Vector3 rest;
+            readonly Vector3 rest, basePin;
             readonly Quaternion rodBind, sleeveBind;
 
             internal Support(Transform h, Transform v, string top, string bottom)
@@ -151,7 +153,8 @@ namespace Kare.BV
                 sleeve = h.Find(bottom);
                 if (!rod || !sleeve)
                     return;
-                rest = v.localPosition + v.localRotation * rod.localPosition - sleeve.localPosition;
+                basePin = h.InverseTransformPoint(sleeve.position);
+                rest = v.localPosition + v.localRotation * rod.localPosition - basePin;
                 rodBind = v.localRotation * rod.localRotation;
                 sleeveBind = sleeve.localRotation;
                 var cloth = sleeve.Find("skin02");
@@ -169,7 +172,7 @@ namespace Kare.BV
             {
                 if (!rod || !sleeve)
                     return;
-                var line = v.localPosition + v.localRotation * rod.localPosition - sleeve.localPosition;
+                var line = v.localPosition + v.localRotation * rod.localPosition - basePin;
                 var turn = Quaternion.FromToRotation(rest, line);
                 sleeve.localRotation = turn * sleeveBind;
                 if (boot)
@@ -183,7 +186,7 @@ namespace Kare.BV
         }
 
         internal static void Attach(Vehicle owner, Transform h, Transform v, Transform marker,
-            string model, string rightRod, string rightSleeve)
+            string model, string rightRod, string rightSleeve, bool remote)
         {
             if (!owner || !h || !v || !marker || !v.IsChildOf(h) || !marker.IsChildOf(v) || v.GetComponent<RoofStation>())
                 return;
@@ -193,14 +196,25 @@ namespace Kare.BV
             station.elevation = v;
             station.emitter = marker;
             station.model = model;
+            station.remote = remote;
+            if (remote)
+            {
+                rightRod = "bone_roll_01_01";
+                rightSleeve = "bone_roll_01/bone_roll_01_02";
+                // The exported emitter is offset from the centre of the end ring.
+                marker.localPosition = new Vector3(.602377f, 2.55646f, 1.63320f)
+                    - new Vector3(.610301f, 2.57002f, .172576f);
+            }
             // Cancel the imported downward rest angle on the visible pieces only.
             var level = Quaternion.AngleAxis(-1.5f, Vector3.right);
-            foreach (var t in new[] { v.Find("mg_mount_v"), v.Find(rightRod), marker })
+            foreach (var t in new[] { v.Find(remote ? "bone_mg_aa_v_01" : "mg_mount_v"), v.Find(rightRod), marker })
                 if (t)
                 {
                     t.localPosition = level * t.localPosition;
                     t.localRotation = level * t.localRotation;
                 }
+            if (remote)
+                marker.localRotation = Quaternion.identity;
             station.right = new Support(h, v, rightRod, rightSleeve);
             station.lastElevation = v.localRotation;
         }
@@ -272,16 +286,21 @@ namespace Kare.BV
             guns.Add(gun, this);
             mounts.Add(control, this);
             manager.Weapons = manager.Weapons.Concat(new[] { info }).ToArray();
-            gunner.Weapons.Add(info);
-            gunner.WeaponSystemChanged += Changed;
+            if (remote)
+                EnableRemote();
+            else
+            {
+                gunner.Weapons.Add(info);
+                gunner.WeaponSystemChanged += Changed;
+            }
             registered = true;
             MelonLogger.Msg("[T80BV] " + model + " on " + owner.name + " belt=" + gun.Feed.CurrentClipRemainingCount +
-                " spare=" + gun.Feed.ReadyRack.StoredClips.Count * Belt + " K-10T manual");
+                " spare=" + gun.Feed.ReadyRack.StoredClips.Count * Belt + (remote ? " commander remote" : " K-10T manual"));
         }
 
         AimablePlatform Axis(Transform joint, EnumHelpers.Axis3 axis, float speed, Vector2 limits)
         {
-            var node = new GameObject("Manual " + axis);
+            var node = new GameObject((remote ? "Remote " : "Manual ") + axis);
             node.transform.SetParent(equipment.transform, false);
             var platform = node.AddComponent<AimablePlatform>();
             platform.Transform = joint;
@@ -289,7 +308,7 @@ namespace Kare.BV
             platform.Axis = axis;
             platform.LocalEulerLimits = limits;
             platform.HitZones = Array.Empty<GHPC.Equipment.DestructibleComponent>();
-            platform.Stabilized = false;
+            platform.Stabilized = remote;
             platform.SpeedPowered = platform.SpeedUnpowered = speed;
             return platform;
         }
@@ -316,6 +335,8 @@ namespace Kare.BV
             gun.BarrelHitZone.SetName(owner.FriendlyName + " NSVT");
             gun.GuidanceUnit = null;
             gun.Feed.Autoloader = null;
+            if (remote)
+                gun.Feed.ReloadMode = AmmoFeed.DoctrinalReloadMode.ForcedImmediate;
             gun.Feed.Carousel = null;
             if (!gun.Feed.transform.IsChildOf(clone.transform) || !gun.Feed.ReadyRack.transform.IsChildOf(clone.transform))
                 throw new InvalidOperationException("Missing local belt feed");
@@ -339,7 +360,7 @@ namespace Kare.BV
             AccessTools.Field(typeof(GHPC.Weapons.AmmoRack), "_compartment").SetValue(rack, null);
             AccessTools.Field(typeof(GHPC.Weapons.AmmoRack), "_initialClipCounts").SetValue(rack, new[] { rack.ClipCapacity });
             var yaw = Axis(azimuth, EnumHelpers.Axis3.Y, 60f, Vector2.zero);
-            var pitch = Axis(elevation, EnumHelpers.Axis3.X, 40f, new Vector2(-75f, 5f));
+            var pitch = Axis(elevation, EnumHelpers.Axis3.X, 40f, new Vector2(remote ? -60f : -75f, 5f));
             pitch.ParentPlatform = yaw;
             pitch.ProtectFromBadProjection = true;
             control = equipment.AddComponent<FireControlSystem>();
@@ -352,7 +373,7 @@ namespace Kare.BV
             control.GatedAimablePlatforms = Array.Empty<AimablePlatform>();
             control.ManualModeTriggers = Array.Empty<GHPC.Equipment.FcsManualModeStartTrigger>();
             control.AutoModeTriggers = Array.Empty<GHPC.Equipment.FcsManualModeCancelTrigger>();
-            control.CurrentStabMode = StabilizationMode.None;
+            control.CurrentStabMode = remote ? StabilizationMode.Vector : StabilizationMode.None;
             control.MaxLaserRange = 0;
             control.RegisteredRangeLimits = Vector2.zero;
             control.DynamicLead = control.InertialCompensation = control.RefreshAimOnAmmoChange = false;
@@ -367,6 +388,12 @@ namespace Kare.BV
                 ExcludeFromAutoAmmoSelection = true
             };
 
+            if (remote)
+            {
+                clone.SetActive(true);
+                equipment.SetActive(true);
+                return;
+            }
             var eye = new GameObject(SightName);
             eye.transform.SetParent(equipment.transform, false);
             // Open reflex glass on the right of the gun. Stand just in front
@@ -430,7 +457,8 @@ namespace Kare.BV
         static readonly Vector3 Glass = new Vector3(-.009398f, .104617f, .270957f);
         internal bool HasWindow => azimuth && azimuth.parent && owner && !owner.Neutralized;
         internal Vector3 WindowForward => azimuth.forward;
-        internal Vector3 WindowPosition => azimuth.TransformPoint(Glass) + WindowForward * .105f;
+        internal Vector3 WindowPosition => azimuth.TransformPoint(remote ? RemoteGlass : Glass) +
+            WindowForward * (remote ? .13f : .105f);
 
         internal void LookThroughWindow(Vector3 view)
         {
@@ -452,6 +480,11 @@ namespace Kare.BV
                 lastElevation = elevation.localRotation;
                 right.Pose(elevation);
             }
+            if (remote)
+            {
+                RemoteUpdate();
+                return;
+            }
             if (!sight || !sight.IsActive)
                 return;
             var input = PlayerInput.Instance;
@@ -469,6 +502,7 @@ namespace Kare.BV
 
         void OnDisable()
         {
+            if (remote) ReleaseRemote();
             display?.Hide();
             if (registered && gun)
                 gun.StopFiring();
@@ -521,8 +555,11 @@ namespace Kare.BV
             {
                 registered = false;
                 ForgetJoints();
-                gunner.WeaponSystemChanged -= Changed;
-                gunner.Weapons?.Remove(info);
+                if (!remote)
+                {
+                    gunner.WeaponSystemChanged -= Changed;
+                    gunner.Weapons?.Remove(info);
+                }
                 guns.Remove(gun);
                 mounts.Remove(control);
                 if (owner && owner.WeaponsManager && owner.WeaponsManager.Weapons != null)

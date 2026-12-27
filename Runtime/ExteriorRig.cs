@@ -67,7 +67,7 @@ namespace Kare.BV
         {
             root = top;
             Variant = variant;
-            Kit = variant.Modern ? (Settings.Reinforced ? 2 : 1) : 0;
+            Kit = variant == VehicleVariant.BVM ? (Settings.Reinforced ? 2 : 1) : 0;
             while (nodes.Count < entries.Count)
             {
                 int start = nodes.Count;

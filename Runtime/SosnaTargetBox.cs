@@ -1,8 +1,7 @@
 using System;
-using System.Reflection;
 using GHPC;
 using GHPC.Vehicle;
-using HarmonyLib;
+using GHPC.Utility;
 using UnityEngine;
 
 namespace Kare.BV
@@ -48,26 +47,13 @@ namespace Kare.BV
 
         internal static Vehicle ResolveOwner(Collider c)
         {
-            var v = c.GetComponentInParent<Vehicle>();
-            if (v != null)
-                return v;
-            foreach (var a in c.GetComponentsInParent<UniformArmor>(true))
-                if (a != null && a.Unit is Vehicle uv)
-                    return uv;
-            foreach (var a in c.GetComponentsInParent<VariableArmor>(true))
-                if (a != null && a.Unit is Vehicle vv)
-                    return vv;
-            var lft = AccessTools.TypeByName("GHPC.Utility.LateFollow");
-            if (lft != null)
-            {
-                var f = lft.GetField("ParentUnit", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                if (f != null)
-                    foreach (var lf in c.GetComponentsInParent(lft, true))
-                        if (f.GetValue(lf)is Vehicle lv)
-                            return lv;
-            }
-
-            return null;
+            if (!c) return null;
+            var owner = CodeUtils.GetParentUnitFollowAware(c.transform) as Vehicle;
+            if (owner) return owner;
+            var plate = c.GetComponentInParent<UniformArmor>(true);
+            if (plate && plate.Unit is Vehicle uniform) return uniform;
+            var shell = c.GetComponentInParent<VariableArmor>(true);
+            return shell ? shell.Unit as Vehicle : null;
         }
 
         static bool IsEnemy(Vehicle v, Vehicle owner) => v != null && v != owner && v.Allegiance != GHPC.Faction.Neutral && v.Allegiance != owner.Allegiance && !v.Neutralized;

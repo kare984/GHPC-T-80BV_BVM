@@ -92,7 +92,7 @@ namespace Kare.BV
         ViewState headState, nightState;
         readonly ReticleLight commanderLight = new ReticleLight();
         RoofStation cupola;
-        bool faceWindow, takeoverRequested, waitForRelease;
+        bool faceWindow, takeoverRequested, waitForRelease, machineGun;
         float deniedUntil;
         internal bool UsingCommander => commanderEnabled;
 
@@ -101,7 +101,7 @@ namespace Kare.BV
             CommanderView(CameraManager.Instance?.CameraFollow) && CanAim(PlayerInput.Instance);
 
         // 0 observe, 1 gun under commander control, 2 takeover declined.
-        int SelectorState => HasControl ? 1 : Time.unscaledTime < deniedUntil ? 2 : 0;
+        int SelectorState => machineGun ? 3 : HasControl ? 1 : Time.unscaledTime < deniedUntil ? 2 : 0;
 
         internal bool PermitInput(PlayerInput input, bool trigger)
         {
@@ -117,6 +117,21 @@ namespace Kare.BV
         bool WindowReady => head && head.IsAvailable && intensifier && vehicle && !vehicle.Neutralized &&
             (cupola || (cupola = GetComponentInChildren<RoofStation>(true))) && cupola.HasWindow;
 
+        internal bool TryRemoteView(out Vector3 look, out bool trigger)
+        {
+            look = Vector3.zero;
+            trigger = false;
+            if (!Remote || !commanderEnabled || !machineGun || takeoverRequested || faceWindow || commanderOverride ||
+                !CommanderView(CameraManager.Instance?.CameraFollow) || !CameraManager.MainCam) return false;
+            var input = PlayerInput.Instance;
+            if (!input || input.CurrentPlayerUnit != vehicle || !input.AllowPlayerStrictLiveInput ||
+                input.BlockKeyboardInput || input.SuspendCameraInputs || input.IsMapActive) return false;
+            look = CameraManager.MainCam.transform.forward;
+            trigger = Application.isFocused && input.PlayerCanShoot && !waitForRelease &&
+                GHPC.Utility.InputUtil.MainPlayer.GetButton("Fire");
+            return true;
+        }
+
         void BindCommander()
         {
             head = GetComponentsInChildren<CameraSlot>(true).FirstOrDefault(s =>
@@ -124,6 +139,8 @@ namespace Kare.BV
             if (head && head.LinkedNightSight && head.LinkedNightSight.VisionType == NightVisionType.Intensifier)
             {
                 intensifier = head.LinkedNightSight;
+                if (Remote)
+                    MakeThermal(intensifier, null, null);
                 commanders.Add(head);
                 commanders.Add(intensifier);
             }
@@ -163,7 +180,10 @@ namespace Kare.BV
             returnIndex = (int)ExteriorIndex.GetValue(cm);
             headState = new ViewState(head);
             nightState = new ViewState(intensifier);
+            machineGun = false;
             commanderEnabled = faceWindow = true;
+            cupola.ReleaseRemote();
+            waitForRelease = GHPC.Utility.InputUtil.MainPlayer.GetButton("Fire");
             takeoverRequested = false;
             deniedUntil = 0;
             AlignCommander();
@@ -209,13 +229,34 @@ namespace Kare.BV
                 AarController.InAar || AarController.ShowXray || cm.CameraFollow.IsInFreeFlyMode ||
                 cm.CameraFollow.UsingBinoculars || (input.MenuController && input.MenuController.HasActiveMenu))
                 return;
-            var keys = Settings.CommanderBinding;
+            var keys = Remote ? Settings.RemoteBinding : Settings.CommanderBinding;
             bool toggle = Input.GetKeyDown(keys.View);
             if (!toggle)
             {
-                if (!commanderEnabled || !Input.GetKeyDown(keys.Control))
+                if (!commanderEnabled) return;
+                if (Remote && Input.GetKeyDown(keys.MachineGun))
+                {
+                    waitForRelease = GHPC.Utility.InputUtil.MainPlayer.GetButton("Fire");
+                    if (machineGun)
+                        machineGun = false;
+                    else if (cupola.RemoteReady && !faceWindow && CommanderView(cm.CameraFollow))
+                    {
+                        GiveBack();
+                        deniedUntil = 0;
+                        machineGun = true;
+                    }
+                    else
+                        deniedUntil = Time.unscaledTime + 1.5f;
+                    cupola.ReleaseRemote();
                     return;
+                }
+                if (!Input.GetKeyDown(keys.Control)) return;
                 waitForRelease = GHPC.Utility.InputUtil.MainPlayer.GetButton("Fire");
+                if (machineGun)
+                {
+                    machineGun = false;
+                    cupola.ReleaseRemote();
+                }
                 if (takeoverRequested)
                     GiveBack();
                 else if (!faceWindow && CommanderView(cm.CameraFollow) && CanAim(input))
@@ -298,7 +339,8 @@ namespace Kare.BV
                 WasOrbit.SetValue(cm, returnOrbit);
             }
             GiveBack();
-            commanderEnabled = faceWindow = false;
+            if (cupola) cupola.ReleaseRemote();
+            commanderEnabled = faceWindow = machineGun = false;
             deniedUntil = 0;
             headState?.Restore();
             nightState?.Restore();
@@ -312,12 +354,17 @@ namespace Kare.BV
             scopeCanvas.Bookmark.Clear();
             bool nv = slot == intensifier;
             bool bright = commanderLight.Read(slot);
-            SosnaDisplay.Draw(dayDisplay, true, Mathf.Min(24f, slot.CurrentFov), fcs.ReportedRange, !fcs.RangeInvalid, false, bright);
+            if (Remote)
+                SosnaHud.RemoteCross(nv, bright, machineGun);
+            else
+                SosnaDisplay.Draw(dayDisplay, true, Mathf.Min(24f, slot.CurrentFov), fcs.ReportedRange, !fcs.RangeInvalid, false, bright);
             var input = PlayerInput.Instance;
             var weapon = input?.CurrentPlayerWeapon?.Weapon ?? fcs.CurrentWeaponSystem;
             float speed = input?.CurrentPlayerChassis?.GetActualSpeed() * 3.6f ?? 0f;
-            SosnaHud.Periscope(Settings.CommanderLanguage, nv, fcs.ReportedRange, HasControl && !fcs.RangeInvalid,
-                fcs.StabsActive, speed, vehicle.RootTransform, fcs.TurretPlatform?.Transform ?? transform, weapon, SelectorState);
+            if (machineGun && cupola) weapon = cupola.RemoteGun;
+            SosnaHud.Periscope(Remote ? Settings.RemoteWindowLanguage : Settings.CommanderLanguage, nv,
+                fcs.ReportedRange, HasControl && !fcs.RangeInvalid, machineGun && cupola ? cupola.RemoteStabilized : fcs.StabsActive,
+                speed, vehicle.RootTransform, fcs.TurretPlatform?.Transform ?? transform, weapon, SelectorState, Remote);
         }
     }
 }

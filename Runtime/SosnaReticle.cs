@@ -88,7 +88,7 @@ namespace Kare.BV
 
             raw = Regex.Replace(raw, @"/\*.*?\*/", "", RegexOptions.Singleline);
             raw = Regex.Replace(raw, @"//[^\r\n]*", "");
-            float factor = thermal ? 1f : Mathf.PI / 3f;
+            float factor = thermal && !(name?.StartsWith("BVRM_") ?? false) ? 1f : Mathf.PI / 3f;
             var thousandth = Regex.Match(raw, @"thousandth:t\s*=\s*([^\r\n;]+)");
             if (thousandth.Success && thousandth.Groups[1].Value.IndexOf("real", StringComparison.OrdinalIgnoreCase) >= 0)
                 factor = 1f;

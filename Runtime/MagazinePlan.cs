@@ -45,7 +45,7 @@ namespace Kare.BV
                 All = Families.SelectMany(f => f).ToArray();
                 // The manager shares its list of dropdown choices across
                 // sections of one package. Keep the existing BV keys intact.
-                string prefix = variant.Modern ? "BVM " : "";
+                string prefix = variant.Remote ? "BVRM " : variant.Modern ? "BVM " : "";
                 Mode = category.CreateEntry(prefix + "Ammo Mode", "preset", description: variant.Display + " 配弹。preset 使用预设，custom 自由配弹。最多 38 发，含膛内 1 发。新生成载具生效。");
                 var label = new[] { "穿甲弹", "破甲弹", "高爆弹", "炮射导弹" };
                 Selected = Families.Select((family, i) => category.CreateEntry(prefix + "Preset " + Names[i], family[0],

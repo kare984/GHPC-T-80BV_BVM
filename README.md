@@ -1,12 +1,12 @@
-# T-80BV / T-80BVM · Gunner, HEAT, PC!
+# T-80BV / T-80BVM / T-80BVRM · Gunner, HEAT, PC!
 
-[简体中文](README.zh-CN.md) · [Download the full package v0.2.0](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.2.0/T-80BV-BVM-0.2.0-full.zip) · [Release notes](CHANGELOG.md) · [Report an issue](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
+[简体中文](README.zh-CN.md) · [Download the full package v0.3.0](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.0/T-80BV-BVM-0.3.0-full.zip) · [Release notes](CHANGELOG.md) · [Report an issue](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
 
-**Choose the T-80BV and T-80BVM separately.** Compare both vehicles with the original T-80B in the showcase. Missions default to replacing T-80B platoons with the BV. Set the BVM rate to 100 as well to give both variants an equal chance.
+**The T-80BVRM joins the pack as a separate vehicle.** Compare the three tanks in the showcase or replace stock T-80Bs by platoon. Only BV replacement is enabled by default. To try the BVRM, spawn `T80BVRM` or set its weight to 100 and both other weights to 0.
 
-The BV pairs a 1G42 day sight with an early, soft thermal image and a commander’s IR searchlight. The BVM adds Sosna-U and Relikt. Press `,` for a view over the turret through the commander’s window. Press `.` to take gun control.
+The BV retains early gunner thermals. The BVM offers Sosna-U and two Relikt options. The BVRM has its own 1G46 reticles and a thermal view at both crew stations. All three have weathered finishes. If GHPC detaches the turret, its exterior and gun now follow it in missions and in the after-action review.
 
-[![T-80BV on the range, open the 4K screenshot](docs/images/t80bv.jpg)](docs/images/t80bv-4k.jpg)
+[![Open the 4K range image of the T-80BVRM](docs/images/bvrm.jpg)](docs/images/bvrm-4k.jpg)
 
 *Select the image for the original 3840 × 2160 screenshot. Tested on Windows x64 with GHPC `0.1.0-alpha+20261222` and MelonLoader `0.7.1`.*
 
@@ -14,13 +14,13 @@ The BV pairs a 1G42 day sight with an early, soft thermal image and a commander�
 
 Install [MelonLoader](https://github.com/LavaGang/MelonLoader/releases) and use the `-full.zip` download above for both first installs and upgrades.
 
-Close GHPC and merge `Mods` into the game’s `Bin` directory. Keep `Mods/T80BV.dll`, `Mods/T80BV/` and `Mods/T80BVM/` together. Remove those three items to uninstall.
+Close GHPC and merge `Mods` into the game’s `Bin` directory. Keep `Mods/T80BV.dll`, `Mods/T80BV/`, `Mods/T80BVM/` and `Mods/T80BVRM/` together. Remove these four items to uninstall.
 
-The vehicle keys are `T80BV` and `T80BVM`. Both work without any other vehicle mod, including the B3A. Keep both asset folders installed.
+Use `T80BV`, `T80BVM` and `T80BVRM` for direct spawns. Keep all three asset folders installed. The pack works independently of the B3A and other vehicle mods.
 
 ## Mission replacement
 
-Run the game once, close it and edit the two sections in `UserData/MelonPreferences.cfg`. Changes apply to newly spawned vehicles. These are the replacement keys.
+Run the game once, close it and edit the three sections in `UserData/MelonPreferences.cfg`. Changes apply to newly spawned vehicles. These are the replacement keys.
 
 ~~~toml
 [T80BV]
@@ -28,9 +28,41 @@ Run the game once, close it and edit the two sections in `UserData/MelonPreferen
 
 [T80BVM]
 "T80B to T80BVM" = 0
+
+[T80BVRM]
+"T80B to T80BVRM" = 0
 ~~~
 
-**One draw per platoon.** Each weight ranges from 0 to 100. If they total less than 100, the remainder keeps the T-80B. Above 100 the two weights are normalized. With both at 100, a group of three T-80Bs becomes either three BVs or three BVMs with equal probability. Other vehicle types, direct spawns and the showcase are unaffected.
+**One draw per platoon.** Each weight ranges from 0 to 100. If the total is below 100, the remainder keeps the T-80B. Above 100 the weights are normalized. With all three set to 100, a platoon gets a single variant with an equal chance of each. Other vehicle types, direct spawns and the showcase are unaffected.
+
+## T-80BVRM
+
+Press comma to enter the commander’s window and observe before taking control of a weapon. Both crew stations offer day and thermal views. The gunner has dedicated 1G46 reticles, a stabilized sight and variable zoom. Track targets manually.
+
+| Key | Commander action |
+| --- | --- |
+| `,` | Enter or leave the window. The cupola follows the view. Entering leaves the main gun under its previous control. |
+| `T` | Switch between daylight and thermal while retaining the current mode. |
+| `.` | Take or release main gun control. Select the main gun and check the takeover lamp before firing. |
+| `/` | Toggle the stabilized 12.7 mm NSVT in the window. This mode and main gun takeover are mutually exclusive. |
+
+Under `[T80BVRM]`, the defaults for `"Commander Sight Key"`, `"Commander Takeover Key"` and `"Commander NSVT Key"` are `"Comma"`, `"Period"` and `"Slash"`. Choose three distinct Unity KeyCodes when rebinding. With `"Commander NSVT AI" = true`, the commander can use the NSVT outside the window against spotted enemy infantry, trucks and personnel carriers in clear view. Observation, manual NSVT control and main gun takeover all suspend automatic fire. Set this option to `false` for manual control only.
+
+### Arena-M and laser warning
+
+| Gunner view after a right launch, 28 left | Commander view after a left launch, 27 left |
+| :---: | :---: |
+| [![Four rounds remain on the right](docs/images/bvrm-right.jpg)](docs/images/bvrm-right.jpg) | [![Four rounds remain on each side](docs/images/bvrm-left.jpg)](docs/images/bvrm-left.jpg) |
+
+- **Left instrument.** The arrow points along the turret. Green lights show usable rounds at 29 fixed positions grouped by launch direction. A fired position turns amber for 1.5 seconds and then goes dark. Each launch spends one round even if the intercept fails. Damaged positions also drop out of the count. Read the remaining rounds in each sector and the total in the counter window. Blank sectors have no launchers. Coverage depends on the incoming round and your settings.
+- **Right instrument.** Red lamps indicate laser sources relative to the front of the hull. The multi-source lamp lights for concurrent sources. Warnings last about four seconds. The game smoke command fires two successive salvos of four.
+- **Settings.** `"Arena Panel Enabled"` controls the gauge. `"Arena Enabled"` turns the system on or off. Under `[T80BVRM]`, set `"Arena Speed Mode"` to `"Range"` for one speed interval or `"Bands"` for three probability bands. `"Laser Warning Enabled"` and `"Laser Warning Sound"` control the receiver and its sound. Use `ZH`, `EN` or `RU` for Chinese, English or Russian. Set the commander, Arena or warning language to `FCS` to follow the instrument language.
+
+### Ammunition and protection
+
+The BVRM offers the same 12 rounds as the BVM below. The default load includes 18 × 3BM60, 8 × 3BK29M, 8 × 3OF26 and 4 × 9M119M1, totaling 38 including the chambered round. Configure the BVRM independently under `[T80BVRM]` with `"BVRM Ammo Mode"`, `"BVRM Preset APFSDS"`, `"BVRM Custom 3BM60"` and the other `BVRM` entries. Set `"BVRM Ammo Mode" = "custom"` for a total of 1–38 rounds.
+
+The BVRM uses its own interior, hit surfaces and fixed Relikt layout. Hull and turret composite ratings match the BV and BVM in game. The BVM upgrade option affects the BVM only.
 
 ## T-80BVM
 
@@ -73,11 +105,13 @@ KARE adapted the Sosna-U reticles from MAR1989’s BLK files.
 
 ## T-80BV
 
+[![T-80BV](docs/images/t80bv.jpg)](docs/images/t80bv-4k.jpg)
+
 The following settings remain in `[T80BV]`.
 
 | Key | Default | Behavior |
 | --- | --- | --- |
-| `"T80B to T80BV"` | 100 | BV platoon weight. Zero both weights to keep all stock T-80Bs |
+| `"T80B to T80BV"` | 100 | BV platoon weight. Set all three weights to zero to keep all stock T-80Bs |
 | `ThermalHeight` | 180 | Vertical thermal pixels. At 16∶9, 180 gives 320 × 180, 360 gives 640 × 360, and 720 gives 1280 × 720. Enter 0 for screen resolution. Values from 90 to 4320 are capped at screen height. Other integers revert to 180 |
 | `"Ammo Mode"` | "preset" | Select one type per category, or set "custom" to specify individual quantities |
 
@@ -134,6 +168,6 @@ Install the .NET 8 SDK. In PowerShell, run the following from the repository roo
 .\build.ps1 -Bin "D:\Games\Gunner HEAT PC\Bin"
 ```
 
-The build reads GHPC and MelonLoader references from that folder and writes `Staging/Mods/T80BV.dll`. Install the matching [full ZIP](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.2.0/T-80BV-BVM-0.2.0-full.zip) for meshes and textures, then replace the DLL in `Bin/Mods`. GitHub source archives contain the build inputs only.
+The build reads GHPC and MelonLoader references from that folder and writes `Staging/Mods/T80BV.dll`. Install the matching [full ZIP](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.0/T-80BV-BVM-0.3.0-full.zip) for meshes and textures, then replace the DLL in `Bin/Mods`. GitHub source archives contain the build inputs only.
 
 An unofficial GHPC mod by KARE. Game and third-party assets belong to their respective owners.

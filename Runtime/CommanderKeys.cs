@@ -12,7 +12,7 @@ namespace Kare.BV
 
         internal struct Pair
         {
-            internal KeyCode View, Control;
+            internal KeyCode View, Control, MachineGun;
         }
 
         static Pair current;
@@ -30,9 +30,27 @@ namespace Kare.BV
             return current;
         }
 
+        internal static Pair Remote(string view, string control, string gun)
+        {
+            var keys = Get(view, control);
+            keys.MachineGun = Parse(gun, KeyCode.Slash);
+            if (keys.MachineGun == keys.View || keys.MachineGun == keys.Control)
+            {
+                foreach (var free in DefaultKeys)
+                    if (free != keys.View && free != keys.Control)
+                    {
+                        keys.MachineGun = free;
+                        break;
+                    }
+            }
+            return keys;
+        }
+
+        static readonly KeyCode[] DefaultKeys = { KeyCode.Slash, KeyCode.Period, KeyCode.Comma };
         static KeyCode Parse(string value, KeyCode fallback)
         {
             value = value?.Trim();
+            if (value == "/" || value == "／") return KeyCode.Slash;
             if (value == "," || value == "，") return KeyCode.Comma;
             if (value == "." || value == "。") return KeyCode.Period;
             if (string.IsNullOrEmpty(value) || !char.IsLetter(value[0]) || value.Contains(",") ||

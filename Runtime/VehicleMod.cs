@@ -14,7 +14,7 @@ using MelonLoader.Utils;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[assembly: MelonInfo(typeof(Kare.BV.VehicleMod), "T-80BV / T-80BVM", "0.2.0", "kare984")]
+[assembly: MelonInfo(typeof(Kare.BV.VehicleMod), "T-80BV / T-80BVM / T-80BVRM", "0.3.0", "kare984")]
 [assembly: MelonGame("Radian Simulations LLC", "GHPC")]
 
 namespace Kare.BV
@@ -48,9 +48,11 @@ namespace Kare.BV
                 StationBinding.Install(HarmonyInstance);
                 RoofStation.Install(HarmonyInstance);
                 MainMagazine.Install(HarmonyInstance);
+                HarmonyInstance.Patch(AccessTools.Method(typeof(GHPC.Weapons.LiveRound), "DoUpdate"),
+                    prefix: new HarmonyMethod(typeof(RemoteArena).GetMethod("BeforeRound")));
                 BVRegistry.Install(HarmonyInstance);
                 initialized = true;
-                MelonLogger.Msg("[T80BV] T-80BV and T-80BVM ready.");
+                MelonLogger.Msg("[T80BV] T-80BV, T-80BVM and T-80BVRM ready.");
             }
             catch (Exception ex) { MelonLogger.Error("[T80BV] initialization failed " + ex); }
         }

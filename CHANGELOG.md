@@ -1,6 +1,18 @@
-# T-80BV / T-80BVM
+# T-80BV / T-80BVM / T-80BVRM
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Releases](https://github.com/kare984/GHPC-T-80BV_BVM/releases)
+
+## v0.3.0
+
+- 新增可独立生成的 T-80BVRM，包含 1G46 日光与热像分划、车长热像、稳定遥控 NSVT、固定化石爆反和两组烟幕。使用手动跟踪。
+- `,` 进出车长窗，`T` 切换日光和热像，`.` 接管或交还主炮，`/` 切换机枪。自动机枪仅在退出车长窗后接手，可单独关闭。
+- 竞技场 M 的 29 个弹位按炮塔相对方向显示。每个分区单独计数，刚发射的灯亮琥珀色 1.5 秒。激光告警按车体方向显示。
+- 三车可分别配弹，任务按整队抽取。新增的 BVRM 默认替换率为 0%。三车都增加表面磨损，殉爆时炮塔外观跟随游戏分离和回放。
+
+- Adds an independently spawnable T-80BVRM with day and thermal 1G46 reticles, a thermal commander view, stabilized remote NSVT, fixed Relikt and two smoke salvos. Target tracking is manual.
+- Use `,` for the commander window, `T` for day or thermal, `.` for main gun takeover and `/` for the NSVT. Optional AI control of the NSVT pauses whenever the window is open.
+- The Arena-M instrument maps 29 positions by turret-relative launch direction. It shows counts per sector and highlights each fired round in amber for 1.5 seconds. The laser receiver indicates sources relative to the hull.
+- Each vehicle has separate ammunition settings. Missions choose one variant per platoon. BVRM replacement defaults to 0%. All three tanks feature weathered finishes and visual turret separation during gameplay and replay.
 
 ## v0.2.0
 

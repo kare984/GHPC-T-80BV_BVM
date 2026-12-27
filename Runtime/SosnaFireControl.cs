@@ -24,10 +24,11 @@ namespace Kare.BV
     internal sealed partial class SosnaFireControl : MonoBehaviour
     {
         // Model coordinates are relative to the rest position of the turret and cupola.
-        static readonly Vector3 DayWindow = new Vector3(-.639f, 2.186f, .102f);
-        static readonly Vector3 ThermalWindow = new Vector3(-.7473f, 2.186f, .102f);
+        Vector3 DayWindow => Remote ? rig["bone_camera_gunner"].pivot : new Vector3(-.639f, 2.186f, .102f);
+        Vector3 ThermalWindow => Remote ? rig["bone_camera_gunner"].pivot : new Vector3(-.7473f, 2.186f, .102f);
         static readonly Vector3 WindowNormal = Vector3.forward;
         ExteriorRig rig;
+        bool Remote => rig != null && rig.Variant.Remote;
         readonly List<CameraSlot> commanders = new List<CameraSlot>();
         readonly SosnaScopeCanvas scopeCanvas = new SosnaScopeCanvas();
         ReticleSO dayDisplay, tvDisplay;
@@ -243,7 +244,7 @@ namespace Kare.BV
                     Install();
                     installed = true;
                     if (MelonLoader.MelonDebug.IsEnabled())
-                        MelonLoader.MelonLogger.Msg("[SOSNA] installed day=day_NOFOV gunnerThermal=TV_nofov commanderDayNVSlots=" + commanders.Count + " ownerScoped=1");
+                        MelonLoader.MelonLogger.Msg(Remote ? "[T80BVRM] installed 1G46 day/thermal, commander day/thermal, tracking off" : "[SOSNA] installed day=day_NOFOV gunnerThermal=TV_nofov commanderDayNVSlots=" + commanders.Count + " ownerScoped=1");
                 }
                 catch (Exception e)
                 {
@@ -274,7 +275,7 @@ namespace Kare.BV
                 AimCommander(shotInput);
             if (lockedTarget != null)
                 UpdateReferenceVelocity();
-            UpdateLockTracking();
+            if (!Remote) UpdateLockTracking();
             ClampAimLimits();
             if (lockedTarget != null && fcs != null)
                 lockLastSetAim = fcs.AimPoint;
@@ -304,7 +305,7 @@ namespace Kare.BV
                 foreach (var volume in replacedNightVolumes)
                     if (volume != null)
                         volume.enabled = false;
-            if (showThermal && lockedTarget == null && !vehicle.Neutralized)
+            if (!Remote && showThermal && lockedTarget == null && !vehicle.Neutralized)
                 targetBox.Scan(CameraManager.MainCam, vehicle);
             else
                 targetBox.Clear();
@@ -320,11 +321,13 @@ namespace Kare.BV
 
         void Install()
         {
-            string folder = Path.Combine(MelonEnvironment.GameRootDirectory, "Mods", "T80BVM", "Sights");
+            string folder = Path.Combine(MelonEnvironment.GameRootDirectory, "Mods", rig.Variant.Key, "Sights");
 
             // Parse before touching the working native sights.
-            var dayTree = SosnaReticle.Build(Path.Combine(folder, "sosna_day_NOFOV.blk"), false, day.reticleMesh.reticleSO);
-            var tvTree = SosnaReticle.Build(Path.Combine(folder, "sosna_u_TV_nofov.blk"), true, day.reticleMesh.reticleSO);
+            var dayTree = Remote ? SosnaReticle.Build(Path.Combine(folder, "1g46_day.blk"), false, day.reticleMesh.reticleSO, name: "BVRM_1G46_day") :
+                SosnaReticle.Build(Path.Combine(folder, "sosna_day_NOFOV.blk"), false, day.reticleMesh.reticleSO);
+            var tvTree = Remote ? SosnaReticle.Build(Path.Combine(folder, "1g46_tv.blk"), true, day.reticleMesh.reticleSO, name: "BVRM_1G46_thermal") :
+                SosnaReticle.Build(Path.Combine(folder, "sosna_u_TV_nofov.blk"), true, day.reticleMesh.reticleSO);
             fcs = day.FCS;
             CameraSlot donor = null;
             dayDisplay = dayTree;
@@ -332,8 +335,8 @@ namespace Kare.BV
             ConfigureOptic(day);
             ConfigureOptic(night);
             typeof(CameraSlot).GetProperty("FovIndex").GetSetMethod(true).Invoke(night.slot, new object[] { 0 });
-            day.slot.DefaultFov = 12;
-            day.slot.OtherFovs = new[]
+            day.slot.DefaultFov = Remote ? 14f : 12f;
+            day.slot.OtherFovs = Remote ? new[] { 8f, 4f } : new[]
             {
                 4f
             };
@@ -351,10 +354,10 @@ namespace Kare.BV
             fcs.ReferenceTransform = day.slot.transform;
             fcs.AuthoritativeOptic = null;
             fcs.WeaponAuthoritative = false;
-            laser = new GameObject("BVM Sosna laser origin").transform;
+            laser = new GameObject(rig.Variant.Key + " laser origin").transform;
             laser.SetParent(frame, false);
             fcs.LaserOrigin = laser;
-            guidanceAim = new GameObject("BVM Sosna guidance LOS").transform;
+            guidanceAim = new GameObject(rig.Variant.Key + " guidance LOS").transform;
             guidanceAim.SetParent(transform, false);
             foreach (var guidance in GetComponentsInChildren<MissileGuidanceUnit>(true))
                 BindGuidance(guidance);
@@ -575,7 +578,7 @@ namespace Kare.BV
         bool CommanderView(NativeCameraFollow follow)
         {
             var slot = CameraSlot.ActiveInstance;
-            if (!enabled || !installed || failed || slot == null || !commanders.Contains(slot) || !commanderEnabled || slot.VisionType == NightVisionType.Thermal || follow == null || !follow.IsCommanderMode || follow.UsingBinoculars || follow.IsInFreeFlyMode || CanAlignPupil(follow) || AarController.InAar || AarController.ShowXray)
+            if (!enabled || !installed || failed || slot == null || !commanders.Contains(slot) || !commanderEnabled || (!Remote && slot.VisionType == NightVisionType.Thermal) || follow == null || !follow.IsCommanderMode || follow.UsingBinoculars || follow.IsInFreeFlyMode || CanAlignPupil(follow) || AarController.InAar || AarController.ShowXray)
                 return false;
             var camera = CameraManager.MainCam;
             if (camera == null || camera != follow.BufferedCamera || follow.TargetObject != slot.transform)
@@ -813,8 +816,8 @@ namespace Kare.BV
                 }
 
             slot.VisionType = NightVisionType.Thermal;
-            slot.DefaultFov = 6.75f;
-            slot.OtherFovs = new[]
+            slot.DefaultFov = Remote ? 10f : 6.75f;
+            slot.OtherFovs = Remote ? new[] { 5f, 2.5f } : new[]
             {
                 2.25f,
                 1.125f
@@ -1010,6 +1013,7 @@ namespace Kare.BV
 
         void EngageLock(Vehicle target)
         {
+            if (Remote) return;
             holdingCommanderPoint = false;
             UpdateReferenceVelocity();
             lockedTarget = target;
@@ -1293,12 +1297,13 @@ namespace Kare.BV
                 // The source's animated WT number glyphs cannot read GHPC range.
                 // Show the actual native laser/range setting, including ammo changes.
                 bool thermal = slot.VisionType == NightVisionType.Thermal;
-                string tint = SosnaHud.Tint(thermal), lang = Settings.PanelLanguage;
-                bool panelEnabled = Settings.PanelEnabled;
+                string tint = SosnaHud.Tint(thermal), lang = Remote ? Settings.RemoteLanguage : Settings.PanelLanguage;
+                bool panelEnabled = Remote ? Settings.RemotePanel : Settings.PanelEnabled;
                 bool panel = panelEnabled;
                 if (commanders.Contains(slot))
                 {
                     DrawCommanderSight(slot);
+                    if (Remote) SosnaHud.WarningPanels(vehicle.GetComponent<RemoteArena>(), vehicle.GetComponent<LaserWarning>(), true);
                     return;
                 }
 
@@ -1308,9 +1313,14 @@ namespace Kare.BV
                 var weapon = active?.Weapon ?? fcs.CurrentWeaponSystem;
                 bool coax = active != null ? active.Role == WeaponSystemRole.Coaxial : weapon?.CurrentAmmoType?.Caliber < 20;
                 var bearing = SosnaHud.Azimuth(vehicle.RootTransform, PhysicalGunDirection());
-                SosnaHud.GunnerConsole(lang, panel, Settings.DialEnabled, lang,
+                SosnaHud.GunnerConsole(lang, panel, Remote ? Settings.RemoteDial : Settings.DialEnabled, lang,
                     bearing, fcs.ReportedRange, !fcs.RangeInvalid, weapon, coax, thermal);
-                DrawScopeBookmark(slot, input, tint, panelEnabled, panel, thermal);
+                if (Remote)
+                {
+                    scopeCanvas.Bookmark.Clear();
+                    SosnaHud.WarningPanels(vehicle.GetComponent<RemoteArena>(), vehicle.GetComponent<LaserWarning>(), false);
+                }
+                else DrawScopeBookmark(slot, input, tint, panelEnabled, panel, thermal);
             }
             finally
             {
