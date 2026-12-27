@@ -2,6 +2,20 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Releases](https://github.com/kare984/GHPC-T-80BV_BVM/releases)
 
+## v0.3.1
+
+- T-80BVRM 的 29 枚竞技场 M 拦截弹逐孔对位。端盖沿用 B3A 的尺寸，弹体适配两种槽深。发射后对应的孔位露空，仪表按方向扣减余弹。
+- 炮塔正面的九片橡胶挡板和压条分别跟随各自的化石爆反。触发哪一块，哪一片就随之脱落，战后回放也会显示。
+- BVRM 的车队灯只控制车体前后四盏标志灯。左右尾灯各自对准灯座，清除炮塔上悬空的编号牌和红光，保留原有普通大灯。端盖沿用炮塔漆面，车身和端盖的热像亮度跟随车辆状态。
+- 三款 T-80 的烟雾弹从各自管口沿管轴发射。两组各四发，保留游戏原有初速和车辆运动影响。
+- 车辆行驶和转塔时，在游戏处理弹丸前同步受击模型，修复命中位置滞后一帧的问题。装甲参数、伤害规则和配弹保持不变。
+
+- All 29 Arena-M rounds now sit in their own launcher openings on the T-80BVRM. The caps use B3A dimensions and the bodies fit two socket depths. A launch leaves the correct socket empty and the panel tracks ammunition by sector.
+- Each of the nine rubber curtains and its retaining strip now disappear with the corresponding turret Relikt block, including in the after-action review.
+- The BVRM convoy switch now controls four hull markers. Each tail light sits in its own housing. Removed the floating number plate and red glow and kept the original turret headlight. The caps share the turret finish, and the exterior follows the vehicle’s heat in thermal views.
+- On all three T-80s, smoke grenades leave each tube along its own axis. The game still supplies the launch speed, vehicle motion and two salvos of four.
+- Hitboxes now follow hull and turret movement before the game checks each batch of impacts. This fixes a one-frame delay. Armor values, damage rules and ammunition settings are unchanged.
+
 ## v0.3.0
 
 - 新增可独立生成的 T-80BVRM，包含 1G46 日光与热像分划、车长热像、稳定遥控 NSVT、固定化石爆反和两组烟幕。使用手动跟踪。

@@ -1,8 +1,16 @@
 # T-80BV / T-80BVM / T-80BVRM · Gunner, HEAT, PC!
 
-[简体中文](README.zh-CN.md) · [Download the full package v0.3.0](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.0/T-80BV-BVM-0.3.0-full.zip) · [Release notes](CHANGELOG.md) · [Report an issue](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
+[简体中文](README.zh-CN.md) · [Download the full package v0.3.1](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.1/T-80BV-BVM-0.3.1-full.zip) · [Release notes](CHANGELOG.md) · [Report an issue](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
 
-**The T-80BVRM joins the pack as a separate vehicle.** Compare the three tanks in the showcase or replace stock T-80Bs by platoon. Only BV replacement is enabled by default. To try the BVRM, spawn `T80BVRM` or set its weight to 100 and both other weights to 0.
+**v0.3.1**
+
+- All 29 Arena-M rounds now sit in their own launcher openings on the T-80BVRM. The caps use B3A dimensions and the bodies fit two socket depths. A launch leaves the correct socket empty and the panel tracks ammunition by sector.
+- Each of the nine rubber curtains and its retaining strip now disappear with the corresponding turret Relikt block, including in the after-action review.
+- The BVRM convoy switch now controls four hull markers. Each tail light sits in its own housing. Removed the floating number plate and red glow and kept the original turret headlight. The caps share the turret finish, and the exterior follows the vehicle’s heat in thermal views.
+- On all three T-80s, smoke grenades leave each tube along its own axis. The game still supplies the launch speed, vehicle motion and two salvos of four.
+- Hitboxes now follow hull and turret movement before the game checks each batch of impacts. This fixes a one-frame delay. Armor values, damage rules and ammunition settings are unchanged.
+
+Compare the three tanks in the showcase or replace stock T-80Bs by platoon. Only BV replacement is enabled by default. To try the BVRM, spawn `T80BVRM` or set its weight to 100 and both other weights to 0.
 
 The BV retains early gunner thermals. The BVM offers Sosna-U and two Relikt options. The BVRM has its own 1G46 reticles and a thermal view at both crew stations. All three have weathered finishes. If GHPC detaches the turret, its exterior and gun now follow it in missions and in the after-action review.
 
@@ -63,6 +71,14 @@ Under `[T80BVRM]`, the defaults for `"Commander Sight Key"`, `"Commander Takeove
 The BVRM offers the same 12 rounds as the BVM below. The default load includes 18 × 3BM60, 8 × 3BK29M, 8 × 3OF26 and 4 × 9M119M1, totaling 38 including the chambered round. Configure the BVRM independently under `[T80BVRM]` with `"BVRM Ammo Mode"`, `"BVRM Preset APFSDS"`, `"BVRM Custom 3BM60"` and the other `BVRM` entries. Set `"BVRM Ammo Mode" = "custom"` for a total of 1–38 rounds.
 
 The BVRM uses its own interior, hit surfaces and fixed Relikt layout. Hull and turret composite ratings match the BV and BVM in game. The BVM upgrade option affects the BVM only.
+
+| Arena-M sockets | Empty socket after use |
+| :---: | :---: |
+| [![Arena-M sockets](docs/images/bvrm-rack.jpg)](docs/images/bvrm-rack.jpg) | [![Empty socket after use](docs/images/bvrm-used.jpg)](docs/images/bvrm-used.jpg) |
+
+| Relikt and curtain after a hit | Hull tail lights |
+| :---: | :---: |
+| [![Relikt and curtain after a hit](docs/images/bvrm-curtain.jpg)](docs/images/bvrm-curtain.jpg) | [![Hull tail lights](docs/images/bvrm-rear.jpg)](docs/images/bvrm-rear.jpg) |
 
 ## T-80BVM
 
@@ -168,6 +184,6 @@ Install the .NET 8 SDK. In PowerShell, run the following from the repository roo
 .\build.ps1 -Bin "D:\Games\Gunner HEAT PC\Bin"
 ```
 
-The build reads GHPC and MelonLoader references from that folder and writes `Staging/Mods/T80BV.dll`. Install the matching [full ZIP](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.0/T-80BV-BVM-0.3.0-full.zip) for meshes and textures, then replace the DLL in `Bin/Mods`. GitHub source archives contain the build inputs only.
+The build reads GHPC and MelonLoader references from that folder and writes `Staging/Mods/T80BV.dll`. Install the matching [full ZIP](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.1/T-80BV-BVM-0.3.1-full.zip) for meshes and textures, then replace the DLL in `Bin/Mods`. GitHub source archives contain the build inputs only.
 
 An unofficial GHPC mod by KARE. Game and third-party assets belong to their respective owners.

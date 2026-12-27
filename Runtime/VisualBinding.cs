@@ -79,7 +79,7 @@ namespace Kare.BV
             fromRing = Quaternion.LookRotation(forward, Vector3.up);
             intoRing = Quaternion.Inverse(fromRing);
             gunRestPitch = -Mathf.Atan2(bore.y, bore.z) * Mathf.Rad2Deg;
-            surface = new ThermalSurface(owner, root.transform);
+            surface = new ThermalSurface(owner, inspection);
             fit = new GroundFit(owner.transform, rig.root);
             left = new RunningGear(rig, "l");
             right = new RunningGear(rig, "r");
@@ -104,10 +104,11 @@ namespace Kare.BV
             if (rig.Variant.Remote)
             {
                 protection = owner.gameObject.AddComponent<RemoteArena>();
-                protection.Bind(owner, inspection);
+                protection.Bind(owner, inspection, surface);
                 receiver = owner.gameObject.AddComponent<LaserWarning>();
                 receiver.Owner = owner;
             }
+            surface.Step(inspection.Inspecting);
             gameHits = new GameHitBinding(owner, inspection);
             gameHits.AttachBelts(left, right);
             foreach (var part in owner.GetComponentsInChildren<GHPC.Effects.DetachableParent>(true))
@@ -262,6 +263,14 @@ namespace Kare.BV
             float pitch = -Mathf.Atan2(dir.y, dir.z) * Mathf.Rad2Deg - gunRestPitch;
             art["bone_gun"].Pitch(pitch);
             ir?.Pose(pitch);
+        }
+
+        internal void BeforeRoundBatch()
+        {
+            if (!ready || gameHits == null || !model || !vehicle) return;
+            if (separation?.InFlight != true && nativeTurret && nativeGun)
+                Pose(false);
+            gameHits.SyncBodies();
         }
 
         internal void BeforeFire()

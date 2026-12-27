@@ -23,6 +23,9 @@ namespace Kare.BV
         readonly Dictionary<Color, Material> finishes = new Dictionary<Color, Material>();
         readonly List<Renderer> sections = new List<Renderer>();
         readonly Dictionary<Renderer, Material[]> exterior = new Dictionary<Renderer, Material[]>();
+        // The cached paint remains available when a vehicle is created in X-ray.
+        internal IEnumerable<KeyValuePair<Renderer, Material[]>> Exterior => exterior;
+        internal Material ExteriorPaint(string key) => exterior[Rig.Mesh(key).GetComponent<Renderer>()][0];
         readonly Dictionary<int, Material[]> veil = new Dictionary<int, Material[]>();
         readonly Dictionary<string, Transform> groups = new Dictionary<string, Transform>();
         int showingLayer = -1;

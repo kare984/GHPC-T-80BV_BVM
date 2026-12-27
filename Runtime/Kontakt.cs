@@ -14,7 +14,7 @@ namespace Kare.BV
         sealed class Block
         {
             internal MeshCollider cover, insert;
-            internal GameObject outer, inner;
+            internal GameObject[] parts;
         }
         static void InstallKontakt(HarmonyLib.Harmony harmony)
         {
@@ -34,10 +34,9 @@ namespace Kare.BV
                 block.insert.enabled = false;
             // An X-ray toggle can re-enable a renderer. Retire the individual
             // transforms too. Never edit a mesh shared by a neighbouring vehicle.
-            if (block.outer)
-                block.outer.SetActive(false);
-            if (block.inner)
-                block.inner.SetActive(false);
+            foreach (var part in block.parts)
+                if (part)
+                    part.SetActive(false);
         }
         void BuildKontakt()
         {
@@ -69,7 +68,7 @@ namespace Kare.BV
                 armor.SecondaryHeatRha = 0;
                 armor.UndetonatedObjects = new[] { art.gameObject, part.gameObject };
                 armor.DetonatedObjects = Array.Empty<GameObject>();
-                live.Add(armor, new Block { cover = skin, insert = active, outer = art.gameObject, inner = part.gameObject });
+                live.Add(armor, new Block { cover = skin, insert = active, parts = armor.UndetonatedObjects });
                 blocks.Add(armor);
             }
             if (blocks.Count != 120)

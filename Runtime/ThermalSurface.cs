@@ -15,19 +15,19 @@ namespace Kare.BV
         readonly List<RendererMaterial> surfaces = new List<RendererMaterial>();
         readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
         float last = float.NaN;
-        internal ThermalSurface(Vehicle owner, Transform root)
+        internal ThermalSurface(Vehicle owner, CompositeView view)
         {
             source = owner.GetComponent<HeatSource>();
             if (!source)
                 return;
-            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
-            {
-                var mats = r.sharedMaterials;
-                for (int i = 0; i < mats.Length; i++)
-                    if (mats[i] && mats[i].HasProperty(Emission) && (mats[i].name.StartsWith("T80BV_") || mats[i].name.StartsWith("T80BVM_")))
-                        surfaces.Add(new RendererMaterial { Renderer = r, MaterialIndex = i });
-            }
-            Step(false);
+            foreach (var pair in view.Exterior)
+                for (int i = 0; i < pair.Value.Length; i++)
+                    Track(pair.Key, pair.Value[i], i);
+        }
+        internal void Track(Renderer renderer, Material paint, int index = 0)
+        {
+            if (source && paint && paint.HasProperty(Emission))
+                surfaces.Add(new RendererMaterial { Renderer = renderer, MaterialIndex = index });
         }
         internal void Step(bool inspecting)
         {

@@ -14,7 +14,7 @@ using MelonLoader.Utils;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[assembly: MelonInfo(typeof(Kare.BV.VehicleMod), "T-80BV / T-80BVM / T-80BVRM", "0.3.0", "kare984")]
+[assembly: MelonInfo(typeof(Kare.BV.VehicleMod), "T-80BV / T-80BVM / T-80BVRM", "0.3.1", "kare984")]
 [assembly: MelonGame("Radian Simulations LLC", "GHPC")]
 
 namespace Kare.BV
@@ -26,6 +26,7 @@ namespace Kare.BV
             internal Vehicle unit;
             internal VehicleVariant model;
             internal bool mounted;
+            internal VisualBinding visual;
             internal float timeout;
         }
         static readonly List<Pending> units = new List<Pending>();
@@ -43,11 +44,13 @@ namespace Kare.BV
                 NativeInspection.Install(HarmonyInstance);
                 AmmoInspectionMask.Install(HarmonyInstance);
                 NativeHitMask.Install(HarmonyInstance);
+                BindMovingHits(HarmonyInstance);
                 GameHitBinding.Install(HarmonyInstance);
                 ScopeRendering.Install(HarmonyInstance);
                 StationBinding.Install(HarmonyInstance);
                 RoofStation.Install(HarmonyInstance);
                 MainMagazine.Install(HarmonyInstance);
+                SmokeTubes.BindLaunch(HarmonyInstance);
                 HarmonyInstance.Patch(AccessTools.Method(typeof(GHPC.Weapons.LiveRound), "DoUpdate"),
                     prefix: new HarmonyMethod(typeof(RemoteArena).GetMethod("BeforeRound")));
                 BVRegistry.Install(HarmonyInstance);
@@ -56,6 +59,40 @@ namespace Kare.BV
             }
             catch (Exception ex) { MelonLogger.Error("[T80BV] initialization failed " + ex); }
         }
+        // The chassis has already moved when GHPC runs its round batch in
+        // Update. LateUpdate alone would leave the separate query bodies one
+        // frame behind. Update only this pack's vehicles, once per active batch.
+        static void BindMovingHits(HarmonyLib.Harmony harmony)
+        {
+            try
+            {
+                var batch = typeof(GHPC.Weapons.LiveRoundBatchHandler);
+                harmony.Patch(AccessTools.Method(batch, "Update"),
+                    prefix: new HarmonyMethod(typeof(VehicleMod), nameof(BeforeRoundBatch)));
+            }
+            catch (Exception e) { MelonLogger.Warning("Moving hit sync unavailable: " + e.Message); }
+        }
+
+        static void BeforeRoundBatch(List<GHPC.Weapons.LiveRound> ____liveRounds,
+            List<GHPC.Weapons.LiveRound> ____unbornRounds)
+        {
+            if (units.Count == 0 || Time.timeScale == 0 ||
+                (____liveRounds == null || ____liveRounds.Count == 0) &&
+                (____unbornRounds == null || ____unbornRounds.Count == 0)) return;
+
+            foreach (var task in units)
+            {
+                var visual = task.visual;
+                if (!visual || !visual.isActiveAndEnabled) continue;
+                try { visual.BeforeRoundBatch(); }
+                catch (Exception e)
+                {
+                    task.visual = null;
+                    MelonLogger.Warning("Moving hit sync suspended for " + task.model.Key + ": " + e.Message);
+                }
+            }
+        }
+
         internal static void Track(Vehicle v, VehicleVariant model)
         {
             if (!v || units.Any(t => t.unit == v))
@@ -187,6 +224,7 @@ namespace Kare.BV
                         throw new InvalidOperationException("Vehicle key changed " + v.UniqueName);
                     if (v.GetComponent<VisualBinding>() || Mount(v, task.model))
                     {
+                        task.visual = v.GetComponent<VisualBinding>();
                         task.mounted = true;
                         continue;
                     }

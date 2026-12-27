@@ -1,6 +1,9 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
+using System.Collections.Generic;
+using HarmonyLib;
 using GHPC.Equipment;
 using GHPC.Vehicle;
 using MelonLoader;
@@ -13,7 +16,53 @@ namespace Kare.BV
     // Ports 09..16 on BV and 01..08 on BVM and BVRM use the measured open rings.
     internal sealed class SmokeTubes
     {
-        readonly System.Collections.Generic.Dictionary<FieldInfo, object> saved = new System.Collections.Generic.Dictionary<FieldInfo, object>();
+        sealed class TubeSlot : Slot { }
+
+        internal static void BindLaunch(HarmonyLib.Harmony harmony)
+        {
+            try
+            {
+                var move = AccessTools.EnumeratorMoveNext(AccessTools.Method(typeof(VehicleSmokeManager), "RunSmokeSequence"));
+                if (move == null)
+                    throw new MissingMethodException("RunSmokeSequence.MoveNext");
+                harmony.Patch(move, transpiler: new HarmonyMethod(typeof(SmokeTubes), nameof(AlignLaunch)));
+            }
+            catch (Exception e)
+            {
+                MelonLogger.Warning("[T80BV] Retaining native smoke angles: " + e.Message);
+            }
+        }
+
+        // GHPC uses the mouth for the origin but computes launch velocity from
+        // a common forward reference. Redirect only our own slots, before the
+        // game adds chassis velocity. Keep the stock pool, speed and timing.
+        static Vector3 AlongTube(Vector3 impulse, Slot slot)
+        {
+            return slot is TubeSlot && slot.SpawnLocation
+                ? slot.SpawnLocation.forward * impulse.magnitude : impulse;
+        }
+
+        static IEnumerable<CodeInstruction> AlignLaunch(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var angle = AccessTools.Field(typeof(Slot), nameof(Slot.Angle));
+            var launch = AccessTools.Method(typeof(VehicleSmokeManager), "CalculateLaunchImpulse",
+                new[] { typeof(float), typeof(float), typeof(float) });
+            int read = code.FindIndex(c => c.LoadsField(angle));
+            int call = code.FindIndex(c => c.Calls(launch));
+            if (read < 1 || !code[read - 1].IsLdloc() || call <= read ||
+                code.FindLastIndex(c => c.LoadsField(angle)) != read || code.FindLastIndex(c => c.Calls(launch)) != call)
+            {
+                MelonLogger.Warning("[T80BV] Unrecognized native smoke sequence, keeping game angles");
+                return code;
+            }
+            // Load the same local whose Angle the coroutine just read.
+            code.Insert(call + 1, code[read - 1].Clone());
+            code.Insert(call + 2, new CodeInstruction(OpCodes.Call, AccessTools.Method(typeof(SmokeTubes), nameof(AlongTube))));
+            return code;
+        }
+
+        readonly Dictionary<FieldInfo, object> saved = new Dictionary<FieldInfo, object>();
         void Change(string key, object value)
         {
             var field = typeof(VehicleSmokeManager).GetField(key, flags);
@@ -124,14 +173,13 @@ namespace Kare.BV
                 t.localRotation *= Quaternion.LookRotation(node.axis, Vector3.up);
                 t.gameObject.layer = rig.root.gameObject.layer;
                 var display = Visual(manager.PoolObject, t);
-                int index = Array.IndexOf(order, i) % 4;
-                slots[i] = new Slot
+                slots[i] = new TubeSlot
                 {
                     SpawnLocation = t,
                     DisplayBone = display,
                     ScaleBoneToZero = true,
                     DisableVisualOnUse = false,
-                    Angle = (index - 1.5f) * 7.5f,
+                    Angle = Mathf.Atan2(node.axis.x, node.axis.z) * Mathf.Rad2Deg,
                     Rounds = 1
                 };
             }

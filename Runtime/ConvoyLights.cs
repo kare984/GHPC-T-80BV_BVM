@@ -19,7 +19,7 @@ namespace Kare.BV
         static readonly System.Reflection.FieldInfo Values = AccessTools.Field(typeof(MergedVehicleNumberControl), "_allValues");
         readonly Vehicle owner;
         readonly Transform[] sockets = new Transform[6];
-        readonly Renderer[] lenses = new Renderer[5];
+        readonly Renderer[] lenses;
         readonly Emitter[] emitters = new Emitter[6];
         readonly ConvoyPanel panel;
         readonly Transform plate;
@@ -40,7 +40,7 @@ namespace Kare.BV
             readonly LightBandExclusiveItem control;
             internal bool Lit => control && control.isActiveAndEnabled && control.SwitchedOn && source && source.isActiveAndEnabled;
             readonly int mask;
-            readonly float distance;
+            readonly float distance, intensity;
             public Emitter(LightBandExclusiveItem circuit, Light l, Transform anchor, float offset)
             {
                 control = circuit;
@@ -50,13 +50,19 @@ namespace Kare.BV
                 position = l.transform.localPosition;
                 rotation = l.transform.localRotation;
                 mask = l.cullingMask;
+                intensity = l.intensity;
             }
             public void Sync(bool inspecting)
             {
-                if (!source || !socket)
+                if (!source)
                     return;
-                source.transform.SetPositionAndRotation(socket.position + socket.forward * distance, socket.rotation);
-                int next = inspecting ? 0 : mask;
+                // The donor has a turret marker and a number lamp even on
+                // variants without those fittings. Leave the real headlamp alone.
+                if (socket)
+                    source.transform.SetPositionAndRotation(socket.position + socket.forward * distance, socket.rotation);
+                else if (source.intensity != 0)
+                    source.intensity = 0;
+                int next = inspecting || !socket ? 0 : mask;
                 if (source.cullingMask != next)
                     source.cullingMask = next;
             }
@@ -67,6 +73,8 @@ namespace Kare.BV
                 source.transform.localPosition = position;
                 source.transform.localRotation = rotation;
                 source.cullingMask = mask;
+                if (!socket)
+                    source.intensity = intensity;
             }
         }
 
@@ -74,15 +82,24 @@ namespace Kare.BV
         internal ConvoyLights(Vehicle owner, ExteriorRig rig)
         {
             this.owner = owner;
+            bool modern = rig.Variant.Modern;
+            lenses = new Renderer[rig.Variant.Remote ? 4 : 5];
+            // Each glass is relative to its own housing. The BVRM port tail
+            // lamp sits farther aft and farther outboard than the starboard one.
+            var left = rig[modern ? "ex_lantern_01" : "ex_lantern_03"];
+            var right = rig[modern ? "ex_lantern_02" : "ex_lantern_04"];
+            var front = modern ? new Vector3(-.00003f, .00545f, .05401f) : new Vector3(-.00006f, .00545f, .05468f);
+            Place(0, left, left.pivot + front, Vector3.forward);
+            Place(1, right, right.pivot + front, Vector3.forward);
+            left = rig["ex_lantern_b_02"];
+            right = rig["ex_lantern_b_03"];
+            var rear = modern ? new Vector3(.00542f, .00004f, -.05369f) : new Vector3(.00546f, .00001f, -.05465f);
+            Place(2, left, left.pivot + new Vector3(-rear.x, rear.y, rear.z), Vector3.back);
+            Place(3, right, right.pivot + rear, Vector3.back);
+            if (rig.Variant.Remote)
+                return;
             panel = new ConvoyPanel();
-            var hull = rig["骨骼"];
             var turret = rig["bone_turret"];
-            // Lens centres in the BV rest frame, expressed in metres.
-            var front = rig.Variant.Modern ? new Vector3(.973f, 1.360f, 2.235f) : new Vector3(.952f, 1.3498f, 2.2771f);
-            Place(0, hull, new Vector3(-front.x, front.y, front.z), Vector3.forward);
-            Place(1, hull, front, Vector3.forward);
-            Place(2, hull, new Vector3(-1.1524f, 1.288f, -3.2552f), Vector3.back);
-            Place(3, hull, new Vector3(1.1524f, 1.288f, -3.2552f), Vector3.back);
             Place(4, turret, new Vector3(-.1834f, 2.3642f, -1.113f), Vector3.back);
             plate = sockets[5] = Mount(7, turret, new Vector3(-.312f, 2.352f, -1.132f), Vector3.back);
             numberFace = Surface(plate, "Convoy stencil", panel.mesh, 1f, 0);
@@ -98,7 +115,7 @@ namespace Kare.BV
         void Place(int index, ExteriorRig.Node node, Vector3 center, Vector3 normal)
         {
             var anchor = sockets[index] = Mount(index, node, center, normal);
-            lenses[index] = Surface(anchor, "GST glass", ConvoyGlass.Lens(), .0375f, .0009f);
+            lenses[index] = Surface(anchor, "GST glass", ConvoyGlass.Lens(), .0375f, index < 4 ? .00035f : .0009f);
         }
         static Renderer Surface(Transform parent, string name, Mesh mesh, float width, float depth)
         {
@@ -165,6 +182,17 @@ namespace Kare.BV
                     }
                 }
             }
+            if (panel != null)
+                BindNumber();
+            foreach (var e in emitters)
+                if (e == null || !e.source)
+                    return;
+            ready = true;
+            MelonLogger.Msg("[" + owner.UniqueName + "] Convoy lamps linked, hull x4" +
+                (panel == null ? "" : ", turret rear marker and ID"));
+        }
+        void BindNumber()
+        {
             foreach (var nc in owner.GetComponentsInChildren<MergedVehicleNumberControl>(true))
             {
                 if (!nc || nc.GetComponentInParent<Vehicle>(true) != owner)
@@ -180,11 +208,6 @@ namespace Kare.BV
                         break;
                     }
             }
-            foreach (var e in emitters)
-                if (e == null || !e.source)
-                    return;
-            ready = true;
-            MelonLogger.Msg("[" + owner.UniqueName + "] Convoy lamps linked, hull x4, turret rear marker and ID");
         }
         void RefreshNumber()
         {
@@ -216,7 +239,8 @@ namespace Kare.BV
                 nextCheck = Time.unscaledTime + (ready ? 1f : 2f);
                 if (!ready)
                     Bind();
-                RefreshNumber();
+                if (panel != null)
+                    RefreshNumber();
             }
             for (int i = 0; i < lenses.Length; i++)
             {
@@ -234,7 +258,8 @@ namespace Kare.BV
                 if (r.enabled == hide)
                     r.enabled = !hide;
             }
-            emitters[5]?.Sync(hide);
+            for (int i = lenses.Length; i < emitters.Length; i++)
+                emitters[i]?.Sync(hide);
             if (!numberFace)
                 return;
             if (!hide)
@@ -262,7 +287,7 @@ namespace Kare.BV
             foreach (var t in sockets)
                 if (t)
                     UnityEngine.Object.Destroy(t.gameObject);
-            panel.Release();
+            panel?.Release();
         }
     }
 }

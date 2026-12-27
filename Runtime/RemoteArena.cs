@@ -46,7 +46,12 @@ namespace Kare.BV
 
         internal void Restore()
         {
-            if (visual && diagram) visual.sharedMaterial = diagram;
+            if (visual && diagram)
+            {
+                visual.sharedMaterial = diagram;
+                visual.receiveShadows = false;
+                visual.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
             paint = null;
             showingDiagram = null;
         }
@@ -76,6 +81,8 @@ namespace Kare.BV
             if (showingDiagram != xray && paint && diagram)
             {
                 visual.sharedMaterial = xray ? diagram : paint;
+                visual.receiveShadows = !xray;
+                visual.shadowCastingMode = xray ? UnityEngine.Rendering.ShadowCastingMode.Off : UnityEngine.Rendering.ShadowCastingMode.On;
                 showingDiagram = xray;
             }
 
@@ -147,22 +154,62 @@ namespace Kare.BV
             return result;
         }
         Vector3 launchCentre;
-        Mesh cassette;
+        const int SleeveCount = 2;
+        // Four separate islands keep adjacent covers from duplicating wear.
+        static readonly float[] plateCenters = { .97522f, .84582f, .80286f, .67346f };
+        readonly Mesh[,] cassettes = new Mesh[SleeveCount, plateCenters.Length];
         float nextClean;
         bool ready, faulted;
-        Material exteriorPaint;
-        Material RoundPaint()
+        // Project the head, shoulder and sleeve separately onto a painted plate
+        // island of the RM turret atlas. The sockets and query vertices never move.
+        static Vector2[] CartridgeUvs(Vector3[] points, Vector3[] normals, int patch)
         {
-            if (exteriorPaint) return exteriorPaint;
-            var shader = Shader.Find("Standard");
-            if (!shader || !shader.isSupported) return null;
-            exteriorPaint = new Material(shader) {
-                name = "Arena-M matte olive grey", color = new Color(.235f, .245f, .185f, 1)
+            var uv = new Vector2[points.Length];
+            for (int i = 0; i < points.Length; i++)
+            {
+                Vector3 p = points[i], n = normals[i];
+                float ax = Mathf.Abs(n.x), ay = Mathf.Abs(n.y);
+                float u = p.x / .192f, v = p.y / .082f;
+                if (Mathf.Abs(n.z) >= Mathf.Max(ax, ay))
+                {
+                    // The narrower raised cover has its own worn perimeter.
+                    if (p.z > .04f)
+                    {
+                        u = p.x / .189f;
+                        v = p.y / .063f;
+                    }
+                }
+                else
+                {
+                    float side = p.z < .002f ? -.43f - p.z * 4.8f : -.43f + p.z * 19f;
+                    if (ax > ay) u = side;
+                    else v = side;
+                }
+                // Keep close to the texel density of the rack. Only the
+                // shoulder uses the full height of the tapered UV island.
+                float t = Mathf.Clamp01(v + .5f);
+                if (p.z > .04f && Mathf.Abs(n.z) >= Mathf.Max(ax, ay))
+                    t = patch < 2 ? t * .31f : .28f + t * .31f;
+                if ((patch & 1) != 0) u = -u;
+                float y = (patch & 1) == 0 ? t : 1f - t;
+                uv[i] = new Vector2(plateCenters[patch] + u * Mathf.Lerp(.03589f, .04712f, t), .37817f + .05249f * y);
+            }
+            return uv;
+        }
+
+        Mesh Cassette(Vector3[][] points, int[] faces, int sleeve, int style)
+        {
+            if (cassettes[sleeve, style]) return cassettes[sleeve, style];
+            var mesh = cassettes[sleeve, style] = new Mesh {
+                name = "BVRM APS cassette " + sleeve + "-" + style,
+                vertices = points[sleeve],
+                triangles = faces
             };
-            exteriorPaint.SetFloat("_Metallic", .17f);
-            exteriorPaint.SetFloat("_Glossiness", .23f);
-            exteriorPaint.DisableKeyword("_EMISSION");
-            return exteriorPaint;
+            mesh.RecalculateBounds();
+            mesh.RecalculateNormals();
+            mesh.uv = CartridgeUvs(points[sleeve], mesh.normals, style);
+            mesh.RecalculateTangents();
+            return mesh;
         }
 
         void LateUpdate()
@@ -180,45 +227,64 @@ namespace Kare.BV
         static Vector3 Vector(BinaryReader reader) =>
             new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
 
-        internal void Bind(Vehicle owner, CompositeView view)
+        internal void Bind(Vehicle owner, CompositeView view, ThermalSurface surface)
         {
             Owner = owner;
             Frame = view.Frame("Turret");
+            var finish = view.ExteriorPaint("ex_era_turret_20");
             if (failed == null || detonated == null || impactCount == null || nonTerrainFx == null)
                 throw new MissingFieldException("Native round termination fields unavailable");
 
             using (var data = typeof(RemoteArena).Assembly.GetManifestResourceStream("T80BVRM.arena.bytes"))
             using (var reader = new BinaryReader(data))
             {
-                if (new string(reader.ReadChars(4)) != "ARM1")
+                if (new string(reader.ReadChars(4)) != "ARM2")
                     throw new InvalidDataException("T-80BVRM Arena map");
                 int vertices = reader.ReadInt32(), indices = reader.ReadInt32(), count = reader.ReadInt32();
-                if (count != 29 || vertices < 3 || indices % 3 != 0 ||
-                    16L + vertices * 12L + indices * 4L + count * 36L != data.Length)
+                if (count != 29 || vertices < 3 || indices < 3 || indices % 3 != 0 ||
+                    16L + vertices * 24L + indices * 4L + count * 64L != data.Length)
                     throw new InvalidDataException("T-80BVRM Arena cells");
-                var points = new Vector3[vertices];
+                // The two socket depths share one full-sized head. The local origin is
+                // the seat at the lip, so the cap stays above the narrower sleeve.
+                var points = new Vector3[SleeveCount][];
+                for (int sleeve = 0; sleeve < SleeveCount; sleeve++)
+                {
+                    points[sleeve] = new Vector3[vertices];
+                    for (int i = 0; i < vertices; i++) points[sleeve][i] = Vector(reader);
+                }
                 var faces = new int[indices];
-                for (int i = 0; i < vertices; i++) points[i] = Vector(reader);
-                for (int i = 0; i < indices; i++) faces[i] = reader.ReadInt32();
-                cassette = new Mesh { name = "BVRM APS cassette", vertices = points, triangles = faces };
-                cassette.RecalculateBounds();
-                cassette.RecalculateNormals();
+                for (int i = 0; i < indices; i++)
+                {
+                    faces[i] = reader.ReadInt32();
+                    if ((uint)faces[i] >= (uint)vertices) throw new InvalidDataException("T-80BVRM Arena mesh");
+                }
                 for (int i = 1; i <= count; i++)
                 {
                     string suffix = i.ToString("D2");
-                    var basePoint = Vector(reader);
+                    int sleeve = reader.ReadInt32();
+                    var seat = Vector(reader);
+                    var normal = Vector(reader).normalized;
+                    var up = Vector(reader).normalized;
                     var axis = Vector(reader).normalized;
+                    if ((uint)sleeve >= SleeveCount || Vector3.Dot(normal, axis) < .9999f ||
+                        up.sqrMagnitude < .99f || Mathf.Abs(Vector3.Dot(normal, up)) > .001f)
+                        throw new InvalidDataException("T-80BVRM Arena socket " + suffix);
                     var a = new ArenaAnchor("aps_ammo_" + suffix + "_xray", "bone_rocket_" + suffix, Vector(reader), axis);
-                    var model = view.Part(a.Model, "Turret", basePoint, cassette, cassette, false);
-                    model.transform.localRotation = Quaternion.LookRotation(axis, Vector3.up);
+                    // UV variants share the original geometry and the same
+                    // cooked collider for each of the two sleeve depths.
+                    int patch = (i - 1) % plateCenters.Length;
+                    var hit = Cassette(points, faces, sleeve, 0);
+                    var model = view.Part(a.Model, "Turret", seat, Cassette(points, faces, sleeve, patch), hit, false);
+                    model.transform.localRotation = Quaternion.LookRotation(normal, up);
                     var state = model.gameObject.AddComponent<ArenaRound>();
                     state.View = view;
-                    state.SetPaint(RoundPaint());
+                    state.SetPaint(finish);
+                    surface.Track(model.GetComponent<Renderer>(), finish);
                     var launch = new GameObject(a.Bone + "_APS_launch").transform;
                     launch.SetParent(Frame, false);
                     launch.localPosition = a.Point;
                     launchCentre += a.Point;
-                    launch.localRotation = model.transform.localRotation;
+                    launch.localRotation = Quaternion.LookRotation(axis, up);
                     // The instrument is turret-relative. Use the tube axis, not the
                     // slot's position, the hull heading or the incoming shot.
                     int sector = Mathf.RoundToInt(Mathf.Atan2(axis.x, axis.z) * Mathf.Rad2Deg / 45f);
@@ -549,8 +615,8 @@ namespace Kare.BV
             foreach (var slot in Slots)
                 if (slot.State) slot.State.Restore();
 
-            if (cassette) Destroy(cassette);
-            if (exteriorPaint) Destroy(exteriorPaint);
+            foreach (var cassette in cassettes)
+                if (cassette) Destroy(cassette);
             attempts.Clear();
         }
     }
