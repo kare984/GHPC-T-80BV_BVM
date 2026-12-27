@@ -36,6 +36,8 @@ namespace Kare.BV
         {
             void Prefix(Type t, string method, string hook) => harmony.Patch(AccessTools.Method(t, method),
                 prefix: new HarmonyMethod(typeof(MainMagazine), hook));
+            harmony.Patch(AccessTools.Method(typeof(LiveRound), "Start"),
+                prefix: new HarmonyMethod(typeof(RoundCatalog), nameof(RoundCatalog.SetFuze)));
             Prefix(typeof(LoadoutManager), "RestoreRackLoadoutsFromSnapshot", nameof(ShowReview));
             Prefix(typeof(LoadoutManager), "SpawnRackLoadout", nameof(Seed));
             Prefix(typeof(LoadoutManager), "RackHasRestockSpace", nameof(OnlyReady));
@@ -71,7 +73,7 @@ namespace Kare.BV
             if (!feed.Carousel || feed.Carousel.Rack != Racks[0] || feed.ReadyRack != Racks[0] ||
                 Racks.Any(r => !r.UseVisibleRounds || r.StoredClips.Count != 0) || feed.CurrentClipRemainingCount != 0)
                 throw new InvalidOperationException("Unexpected rack initialization order");
-            Plan = new MagazinePlan(MagazinePlan.Read());
+            Plan = new MagazinePlan(Settings.Magazine(variant));
             if (Plan.Fallback)
                 MelonLogger.Warning("[T80BV] [Loadout] invalid selection, using the validated preset");
             clips = RoundCatalog.Create(Plan.Types, Manager, variant.Key);
@@ -210,7 +212,7 @@ namespace Kare.BV
                     continue;
                 int index = i;
                 var id = item.Plan.Types[i];
-                int family = Array.FindIndex(MagazinePlan.Families, f => f.Contains(id));
+                int family = Array.FindIndex(item.Plan.Families, f => f.Contains(id));
                 var path = item.variant.Display + " · Ammo/" + (item.clips.Length > 5 ? MagazinePlan.Names[family] + "/" : "") + id + " (" + n + ")";
                 UnityAction choose = () =>
                 {

@@ -36,6 +36,15 @@ namespace Kare.BV
         {
             vehicle = owner;
             rig = model;
+            if (rig.Variant.Modern)
+            {
+                head = rig["ex_lantern_04"];
+                filter = rig.Mesh("ex_lantern_04").GetComponent<Renderer>();
+                pane = Array.FindIndex(filter.sharedMaterials, m => m && m.name.Contains("headlight_ik"));
+                socket = new GameObject(rig.Variant.Key + " commander IR glass").transform;
+                head.Mount(socket, new Vector3(.38771f, 2.39168f, .181f));
+                return;
+            }
             head = rig["bone_roll_03"];
             link = rig["bone_roll_02"];
             filter = rig.Mesh("ex_lantern_05").GetComponent<Renderer>();
@@ -87,6 +96,8 @@ namespace Kare.BV
         internal void Pose(float pitch)
         {
             if (!socket)
+                return;
+            if (rig.Variant.Modern)
                 return;
             head.Pitch(pitch);
             var parent = link.joint.parent;

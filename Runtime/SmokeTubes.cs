@@ -10,7 +10,7 @@ using Salvo = GHPC.Equipment.VehicleSmokeManager.SmokePattern;
 
 namespace Kare.BV
 {
-    // Ports 09..16 were measured from the open rings on turret_02.
+    // Ports 09..16 on BV and 01..08 on BVM use the measured open rings.
     internal sealed class SmokeTubes
     {
         readonly System.Collections.Generic.Dictionary<FieldInfo, object> saved = new System.Collections.Generic.Dictionary<FieldInfo, object>();
@@ -78,7 +78,7 @@ namespace Kare.BV
         {
             previous = (Slot[])Slots.GetValue(manager);
             patterns = (Salvo[])Groups.GetValue(manager);
-            var order = new[] { 0, 1, 4, 5, 2, 3, 6, 7 };
+            var order = rig.Variant.Modern ? new[] { 7, 5, 4, 6, 3, 1, 0, 2 } : new[] { 0, 1, 4, 5, 2, 3, 6, 7 };
             var groups = new Salvo[2];
             for (int j = 0; j < 2; j++)
                 groups[j] = new Salvo
@@ -89,7 +89,7 @@ namespace Kare.BV
             var slots = new Slot[8];
             for (int i = 0; i < 8; i++)
             {
-                var node = rig["emtr_mortar_flame_" + (i + 9).ToString("00")];
+                var node = rig["emtr_mortar_flame_" + (i + (rig.Variant.Modern ? 1 : 9)).ToString("00")];
                 var t = mounts[i] = new GameObject(rig.Variant.Key + " smoke mouth " + (i + 1)).transform;
                 node.Mount(t, node.pivot + node.axis * .004f);
                 t.localRotation *= Quaternion.LookRotation(node.axis, Vector3.up);

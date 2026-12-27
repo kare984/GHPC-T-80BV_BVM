@@ -48,7 +48,7 @@ namespace Kare.BV
             if (!cam || !main || AarController.InAar)
                 return false;
             var slot = CameraSlot.ActiveInstance;
-            if (!slot || main.transform.parent != slot.transform)
+            if (!slot || (main.transform.parent != slot.transform && SosnaFireControl.CommanderControl() == null))
                 return false;
             if (cam != main)
             {

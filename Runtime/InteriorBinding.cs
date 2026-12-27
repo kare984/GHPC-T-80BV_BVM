@@ -197,8 +197,13 @@ namespace Kare.BV
             Bind("drive_turret_h", "Turret_ManualDrive");
             Bind("drive_turret_v", "Gun_Elevation_ManualDrive");
             Bind("optic_gun", "Gunner_Sight_1G42");
-            Bind("optic_turret_03", "Gunner_Sight_TPN‑3‑49");
-            Bind("optic_turret_04", "Gunner_Sight_TPN‑3‑49", false);
+            if (view.Rig.Variant.Modern)
+                Connect(shells["Auxiliary housing"], equipment["Gunner_Sight_TPN‑3‑49"]);
+            else
+            {
+                Bind("optic_turret_03", "Gunner_Sight_TPN‑3‑49");
+                Bind("optic_turret_04", "Gunner_Sight_TPN‑3‑49", false);
+            }
             Bind("fire_control_system", "Gunner_Sight_1G42", false);
             Bind("autoloader", "Autoloader_MZ");
             Connect(shells["Barrel"], equipment["Gun_2A46-2"]);

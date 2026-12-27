@@ -24,7 +24,7 @@ namespace Kare.BV
             {
                 var mats = r.sharedMaterials;
                 for (int i = 0; i < mats.Length; i++)
-                    if (mats[i] && mats[i].HasProperty(Emission) && mats[i].name.StartsWith("T80BV_"))
+                    if (mats[i] && mats[i].HasProperty(Emission) && (mats[i].name.StartsWith("T80BV_") || mats[i].name.StartsWith("T80BVM_")))
                         surfaces.Add(new RendererMaterial { Renderer = r, MaterialIndex = i });
             }
             Step(false);

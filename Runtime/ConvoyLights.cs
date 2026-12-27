@@ -78,8 +78,9 @@ namespace Kare.BV
             var hull = rig["骨骼"];
             var turret = rig["bone_turret"];
             // Lens centres in the BV rest frame, expressed in metres.
-            Place(0, hull, new Vector3(-.952f, 1.3498f, 2.2771f), Vector3.forward);
-            Place(1, hull, new Vector3(.952f, 1.3498f, 2.2771f), Vector3.forward);
+            var front = rig.Variant.Modern ? new Vector3(.973f, 1.360f, 2.235f) : new Vector3(.952f, 1.3498f, 2.2771f);
+            Place(0, hull, new Vector3(-front.x, front.y, front.z), Vector3.forward);
+            Place(1, hull, front, Vector3.forward);
             Place(2, hull, new Vector3(-1.1524f, 1.288f, -3.2552f), Vector3.back);
             Place(3, hull, new Vector3(1.1524f, 1.288f, -3.2552f), Vector3.back);
             Place(4, turret, new Vector3(-.1834f, 2.3642f, -1.113f), Vector3.back);

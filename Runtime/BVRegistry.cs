@@ -164,20 +164,29 @@ namespace Kare.BV
             return entry != null && registered.TryGetValue(entry, out var owner) && owner == model;
         }
         static bool Showcase => SceneManager.GetSceneByName(ShowcasePolicy.Scene).isLoaded;
-        static bool Eligible(string key) => key == VehicleVariant.BV.Template && Settings.Chance > 0;
+        static bool Eligible(string key) => key == VehicleVariant.BV.Template && Settings.Chance + Settings.BvmChance > 0;
+        // Roll once for a platoon. Only replace the original T-80B entries.
+        // Explicitly selected units stay intact even when both weights are 100.
+        internal static string[] Draw(string[] keys, int bv, int bvm, Random random)
+        {
+            int total = bv + bvm;
+            if (total == 0 || keys == null || Array.IndexOf(keys, VehicleVariant.BV.Template) < 0)
+                return keys;
+            int roll = random.Next(Math.Max(total, 100));
+            if (roll >= total)
+                return keys;
+            string id = roll < bv ? VehicleVariant.BV.Key : VehicleVariant.BVM.Key;
+            var result = (string[])keys.Clone();
+            for (int i = 0; i < keys.Length; i++)
+                if (keys[i] == VehicleVariant.BV.Template)
+                    result[i] = id;
+            return result;
+        }
         static string[] Plan(string[] keys)
         {
-            if (keys == null || !keys.Any(Eligible) || Showcase)
+            if (Showcase)
                 return keys;
-            var result = keys;
-            for (int i = 0; i < keys.Length; i++)
-            {
-                if (!Eligible(keys[i]) || rng.Next(100) >= Settings.Chance)
-                    continue;
-                if (ReferenceEquals(result, keys))
-                    result = (string[])keys.Clone();
-                result[i] = VehicleVariant.BV.Key;
-            }
+            var result = Draw(keys, Settings.Chance, Settings.BvmChance, rng);
             if (!ReferenceEquals(result, keys))
                 MelonLogger.Msg("[T80BV] platoon " + string.Join(",", keys) + " -> " + string.Join(",", result));
             return result;

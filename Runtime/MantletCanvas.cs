@@ -9,7 +9,7 @@ namespace Kare.BV
     internal static class MantletCanvas
     {
         internal static bool IsCover(VehicleVariant variant, string name) =>
-            name == "ex_decor_04";
+            name == (variant.Modern ? "ex_decor_01" : "ex_decor_04");
 
         static Matrix4x4 Bind(ExteriorRig.Node node, Vector3 origin) =>
             Matrix4x4.TRS(node.pivot, node.basis, Vector3.one).inverse *

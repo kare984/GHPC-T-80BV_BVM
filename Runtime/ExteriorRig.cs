@@ -59,12 +59,15 @@ namespace Kare.BV
         public int Count => nodes.Count;
         static Vector3 Vector(float[] a) => new Vector3(a[0], a[1], a[2]);
         internal readonly VehicleVariant Variant;
+        internal readonly int Kit;
+        internal bool Includes(int kit) => kit == 0 || kit == Kit;
         public bool Has(string key) => nodes.ContainsKey(key);
         public Transform FindMesh(string key) => meshes.TryGetValue(key, out var t) ? t : null;
         public ExteriorRig(Transform top, VehicleVariant variant, Dictionary<string, Entry> entries)
         {
             root = top;
             Variant = variant;
+            Kit = variant.Modern ? (Settings.Reinforced ? 2 : 1) : 0;
             while (nodes.Count < entries.Count)
             {
                 int start = nodes.Count;

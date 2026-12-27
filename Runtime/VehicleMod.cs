@@ -14,7 +14,7 @@ using MelonLoader.Utils;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[assembly: MelonInfo(typeof(Kare.BV.VehicleMod), "T-80BV", "0.1.3", "kare984")]
+[assembly: MelonInfo(typeof(Kare.BV.VehicleMod), "T-80BV / T-80BVM", "0.2.0", "kare984")]
 [assembly: MelonGame("Radian Simulations LLC", "GHPC")]
 
 namespace Kare.BV
@@ -30,7 +30,7 @@ namespace Kare.BV
         }
         static readonly List<Pending> units = new List<Pending>();
         static readonly Dictionary<string, AssetSet> sets = new Dictionary<string, AssetSet>();
-        readonly ShowcasePolicy[] bays = { new ShowcasePolicy() };
+        readonly ShowcasePolicy[] bays = VehicleVariant.All.Select(m => new ShowcasePolicy()).ToArray();
         bool initialized, waiting;
         float nextCheck, nextLookup;
         int triesRemaining;
@@ -50,7 +50,7 @@ namespace Kare.BV
                 MainMagazine.Install(HarmonyInstance);
                 BVRegistry.Install(HarmonyInstance);
                 initialized = true;
-                MelonLogger.Msg("[T80BV] Independent vehicle ready.");
+                MelonLogger.Msg("[T80BV] T-80BV and T-80BVM ready.");
             }
             catch (Exception ex) { MelonLogger.Error("[T80BV] initialization failed " + ex); }
         }
@@ -81,6 +81,8 @@ namespace Kare.BV
             if (!bays[0].Enter(sceneName))
                 return;
 
+            for (int i = 1; i < bays.Length; i++)
+                bays[i].Enter(sceneName);
             int ticket = bays[0].Generation;
             try
             {

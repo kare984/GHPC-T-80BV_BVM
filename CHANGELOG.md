@@ -1,6 +1,18 @@
-# T-80BV
+# T-80BV / T-80BVM
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Releases](https://github.com/kare984/GHPC-T-80BV_BVM/releases)
+
+## v0.2.0
+
+- 同一个完整包提供 T-80BV 和 T-80BVM。任务按小队抽取车型，默认 BV 100%、BVM 0%。两项都设为 100 时，每队等概率换成其中一种。
+- BVM 炮手使用松树 U，热像下按 `X` 锁定或解除。按 `,` 进出车长观察窗。按 `.` 接管或交还主炮。窗内按 `T` 切换日光与夜视，车长没有热像。
+- 窄屏车长仪表以弹种窗和滚动刻度显示装填状态与炮塔方位。中文、英文、俄文可分别设置。日镜和热像使用不同的镜框和读数。
+- 化石爆反默认原件，可在 `[T80BVM]` 把 `"Upgraded Relikt"` 设为 `true`。12 种弹药可自选，默认以 3BM60 为主。
+
+- Select the T-80BV and T-80BVM independently. Each T-80B platoon draws one variant. Default weights are 100 for the BV and 0 for the BVM. Set both to 100 for an even split by platoon.
+- In the BVM, press `X` to toggle tracking in the gunner’s thermal sight. Use `,` to enter or leave the commander’s window and `.` to take or release gun control. There, `T` switches between daylight and image intensification. Thermal imaging is exclusive to the gunner.
+- Narrow windows use an inset ammunition indicator and a moving azimuth scale. English, Chinese and Russian labels are available. The gunner’s day and thermal channels have distinct optics and readouts.
+- Standard Relikt is the default. Set `"Upgraded Relikt"` to `true` under `[T80BVM]` for the alternate kit. Choose from 12 types of ammunition with 3BM60 as the default sabot.
 
 ## v0.1.3
 

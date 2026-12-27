@@ -67,7 +67,9 @@ namespace Kare.BV
             }
             if (name.StartsWith("ammo_"))
                 return new Color(.90f, .51f, .18f);
-            if (name.StartsWith("K1_"))
+            if (name.StartsWith("SL_"))
+                return new Color(.45f, .50f, .51f);
+            if (name.StartsWith("K1_") || name.StartsWith("RL_"))
                 return new Color(.79f, .36f, .23f);
             if (name.StartsWith("fuel"))
                 return new Color(.83f, .68f, .18f);
@@ -102,6 +104,8 @@ namespace Kare.BV
                 bool hull = name.StartsWith("H");
                 bool casing = name.EndsWith("01") || name.EndsWith("05");
                 tint.a = hull ? (casing ? .30f : .18f) : (casing ? .37f : .245f);
+                if (Rig.Variant.Modern)
+                    tint.a = hull ? (name.StartsWith("H01") ? .26f : .145f) : (casing ? .31f : .19f);
             }
             if (!finishes.TryGetValue(tint, out var mat))
                 finishes[tint] = mat = Make(shader, name, tint, false);
@@ -134,6 +138,8 @@ namespace Kare.BV
             foreach (var block in new[] { inside, armor, reactive })
                 foreach (var p in block.parts)
                 {
+                    if (!rig.Includes(p.kit))
+                        continue;
                     var display = load(p);
                     var pivot = new Vector3(p.pivot[0], p.pivot[1], p.pivot[2]);
                     var item = Part(p.name, p.name == "cannon_breech_xray" ? "Breech" : p.group, pivot, display, queries[p.file], block == armor);

@@ -44,7 +44,10 @@ namespace Kare.BV
             {
                 BuildLayers();
                 BuildShells();
-                BuildKontakt();
+                if (view.Rig.Variant.Modern)
+                    BuildRelikt();
+                else
+                    BuildKontakt();
                 Step();
                 foreach (var h in holders.Values)
                     if (h.root && h.follow)

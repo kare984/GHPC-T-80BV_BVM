@@ -45,6 +45,12 @@ namespace Kare.BV
                         v[j] = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
                     for (int j = 0; j < length; j++)
                         f[j] = r.ReadInt32();
+                    if (role == "Kit1" || role == "Kit2")
+                    {
+                        if (!rig.Includes(role[3] - '0'))
+                            continue;
+                        role = "";
+                    }
                     var mesh = Section(id, v, f);
                     // The lamp mesh uses the moving housing's pivot. Keep its reflector
                     // and back faces out of the penetration path.

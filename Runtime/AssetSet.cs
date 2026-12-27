@@ -18,7 +18,7 @@ namespace Kare.BV
         [Serializable]
         public class Part
         {
-            public string name, file, group, bone; public int vertexCount, triangleCount; public int[] frontCounts; public float[] pivot; public float[][] bounds; public Mat[] materials;
+            public string name, file, group, bone; public int vertexCount, triangleCount, kit; public int[] frontCounts; public float[] pivot; public float[][] bounds; public Mat[] materials;
         }
         [Serializable]
         public class Model
@@ -43,7 +43,7 @@ namespace Kare.BV
             variant = type;
             manifest = Newtonsoft.Json.JsonConvert.DeserializeObject<Manifest>(File.ReadAllText(Path.Combine(path, "mesh_manifest.json")));
             if (manifest == null || manifest.key != type.Key || manifest.formatVersion != 1 || manifest.bones?.Count != type.JointCount ||
-               manifest.models?.Length != 4 || manifest.models.Single(x => x.role == "kontakt").parts?.Length != 120 || manifest.models.Single(x => x.role == "exterior").parts?.Length != type.MeshCount ||
+               manifest.models?.Length != 4 || manifest.models.Single(x => x.role == type.Reactive).parts?.Length != type.InsertCount || manifest.models.Single(x => x.role == "exterior").parts?.Length != type.MeshCount ||
                manifest.models.Single(x => x.role == "interior").parts?.Length != type.InteriorCount ||
                manifest.models.Single(x => x.role == "composite").parts?.Length != type.CompositeCount)
                 throw new InvalidDataException("Incorrect data for " + type.Display);
@@ -123,7 +123,7 @@ namespace Kare.BV
                 return old;
             bool paint = !string.IsNullOrEmpty(m.camo);
             bool glass = m.name.Contains("glass");
-            bool filter = m.name == "luna_filter_glass" || m.name == "BV_1G42_glass";
+            bool filter = m.name == "luna_filter_glass" || m.name == "BV_1G42_glass" || m.name == "BVM_Sosna_glass";
             bool track = m.name.Contains("track");
             bool screen = m.name == "net_f" || m.name == "net_b";
             var albedo = LoadTexture(m.albedo, false);
@@ -296,7 +296,7 @@ namespace Kare.BV
                     // Only the display mesh has reverse faces for open sheets.
                     // Keep each authored triangle once in the physics mesh.
                     if (p.frontCounts != null && (p.name.StartsWith("wheel_") || p.name.StartsWith("track_") ||
-                        p.name.StartsWith("ex_armor_")))
+                        p.name.StartsWith("ex_armor_") || p.name.StartsWith("ex_era_")))
                     {
                         if (p.frontCounts.Length != slots)
                             throw new InvalidDataException("Invalid front-face table");
@@ -331,6 +331,8 @@ namespace Kare.BV
                 rig = new ExteriorRig(root.transform, variant, manifest.bones);
                 foreach (var part in model.parts)
                 {
+                    if (!rig.Includes(part.kit))
+                        continue;
                     var go = new GameObject(part.name) { layer = layer };
                     rig.Attach(go.transform, part.bone, V(part.pivot));
                     var mesh = LoadMesh(part, false, rig);
@@ -350,7 +352,7 @@ namespace Kare.BV
                 try
                 {
                     view.Initialize(manifest.models.Single(m => m.role == "composite"),
-                    manifest.models.Single(m => m.role == "interior"), manifest.models.Single(m => m.role == "kontakt"), rig, p => LoadMesh(p, true), collisionMeshes);
+                    manifest.models.Single(m => m.role == "interior"), manifest.models.Single(m => m.role == variant.Reactive), rig, p => LoadMesh(p, true), collisionMeshes);
                 }
                 catch { UnityEngine.Object.Destroy(view); throw; }
                 root.SetActive(true);

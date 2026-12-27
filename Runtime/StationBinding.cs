@@ -70,6 +70,8 @@ namespace Kare.BV
         readonly Vector3 rest;
         float recoil;
         readonly CameraSlot day, night;
+        readonly SosnaFireControl sosna;
+        readonly Anchor head;
         readonly FireControlSystem fcs;
         readonly GunnerThermal thermal;
         readonly SightDisplay display = new SightDisplay();
@@ -99,7 +101,7 @@ namespace Kare.BV
             }
         }
         WeaponSystem gun, pkt;
-        internal bool Uses(CameraSlot slot) => slot && (slot == day || slot == night);
+        internal bool Uses(CameraSlot slot) => slot && (slot == day || slot == night || (sosna && sosna.IsScopeRendering));
         void Position(CameraSlot slot, Vector3 glass)
         {
             if (!slot)
@@ -124,9 +126,16 @@ namespace Kare.BV
                 if (slot.name == "commander head")
                     // Look over the left shoulder of the NSVT receiver. The K-10T
                     // support runs up the other side of the cupola.
-                    anchors.Add(new Anchor(slot.transform, commander.joint, new Vector3(-.205f, .572f, -.055f)));
+                    head = new Anchor(slot.transform, commander.joint, new Vector3(-.205f, .572f, -.055f));
             }
-            if (day)
+            if (day && rig.Variant.Modern)
+            {
+                night = day.LinkedNightSight;
+                Remember(day);
+                Remember(night);
+                sosna = SosnaFireControl.Arm(owner, rig);
+            }
+            else if (day)
             {
                 night = day.LinkedNightSight;
                 Remember(day);
@@ -173,6 +182,10 @@ namespace Kare.BV
         }
         internal void Align()
         {
+            if (sosna && sosna.UsingCommander)
+                sosna.AlignCommander();
+            else
+                head?.Align();
             foreach (var a in anchors)
                 a.Align();
         }
@@ -189,6 +202,16 @@ namespace Kare.BV
                 barrel.joint.localPosition = rest - barrel.axis * (recoil > 0 ? value * .23f : 0);
             }
             Align();
+            if (rig.Variant.Modern)
+            {
+                if (sosna && sosna.IsInstalled)
+                {
+                    sosna.AlignPupils();
+                    if (sosna.IsGunnerOpticActive)
+                        HideTemplate();
+                }
+                return;
+            }
             var eye = CameraSlot.ActiveInstance;
             if (!Uses(eye) || !fcs)
             {
@@ -204,15 +227,7 @@ namespace Kare.BV
                 display.Hide();
                 return;
             }
-            foreach (var c in indicators)
-                if (c && c.enabled)
-                    c.enabled = false;
-            foreach (var pass in original)
-                if (pass && pass.enabled)
-                {
-                    pass.enabled = false;
-                    NativeInspection.Suppress(pass.GetComponent<Renderer>());
-                }
+            HideTemplate();
             bool coaxial = pkt && input.CurrentPlayerWeapon?.Weapon == pkt;
             // Do not turn the drum just for a queued round. During the
             // reload use the last loaded type until the native breech changes.
@@ -225,6 +240,18 @@ namespace Kare.BV
             var feed = gun ? gun.Feed : null;
             bool loaded = feed && feed.AmmoTypeInBreech != null && !feed.Reloading && !feed.Cycling;
             display.Show(cam.fieldOfView, fcs.CurrentRange, eye == night, mode, fcs.ReportedRange, fcs.RangeInvalid || fcs.FcsFault, loaded, eye == day && illumination.Read(eye));
+        }
+        void HideTemplate()
+        {
+            foreach (var c in indicators)
+                if (c && c.enabled)
+                    c.enabled = false;
+            foreach (var pass in original)
+                if (pass && pass.enabled)
+                {
+                    pass.enabled = false;
+                    NativeInspection.Suppress(pass.GetComponent<Renderer>());
+                }
         }
         internal void Suspend()
         {
@@ -240,6 +267,9 @@ namespace Kare.BV
                 if (indicators[i])
                     indicators[i].enabled = visible[i];
             thermal?.Release();
+            if (sosna)
+                UnityEngine.Object.Destroy(sosna);
+            head?.Restore();
             foreach (var a in anchors)
                 a.Restore();
             foreach (var weapon in guns)
