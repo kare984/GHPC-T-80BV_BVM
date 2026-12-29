@@ -374,10 +374,31 @@ namespace Kare.BV
             control.ManualModeTriggers = Array.Empty<GHPC.Equipment.FcsManualModeStartTrigger>();
             control.AutoModeTriggers = Array.Empty<GHPC.Equipment.FcsManualModeCancelTrigger>();
             control.CurrentStabMode = remote ? StabilizationMode.Vector : StabilizationMode.None;
-            control.MaxLaserRange = 0;
-            control.RegisteredRangeLimits = Vector2.zero;
+            if (remote)
+            {
+                // Separate from the gunner's currently selected feed and laser.
+                var port = new GameObject("BVRM roof laser").transform;
+                port.SetParent(equipment.transform, false);
+                port.position = WindowPosition;
+                control.LaserOrigin = port;
+                control.LaserAim = LaserAimMode.Fixed;
+                control.MaxLaserRange = 5000f;
+                control.RegisteredRangeLimits = new Vector2(0, control.MaxLaserRange);
+                control.MarkRangeInvalidBelow = 1f;
+                control.DiscardInvalidRange = true;
+                control.EnableRangeInterpolation = false;
+                control.RangeGranularity = 0;
+                var main = owner.WeaponsManager.Weapons.FirstOrDefault(w => w.Role == WeaponSystemRole.MainGun)?.FCS;
+                if (main) control.LaserComponent = main.LaserComponent;
+            }
+            else
+            {
+                control.MaxLaserRange = 0;
+                control.RegisteredRangeLimits = Vector2.zero;
+            }
             control.DynamicLead = control.InertialCompensation = control.RefreshAimOnAmmoChange = false;
-            control.SuperleadWeapon = control.SuperelevateWeapon = false;
+            control.SuperleadWeapon = false;
+            control.SuperelevateWeapon = remote;
             gun.FCS = control;
             info = new WeaponSystemInfo
             {

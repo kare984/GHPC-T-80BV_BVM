@@ -29,6 +29,8 @@ namespace Kare.BV
         }
         static readonly HashSet<AmmoInspectionMask> all = new HashSet<AmmoInspectionMask>();
         static bool installed;
+        static readonly Dictionary<Collider, AmmoInspectionMask> byHit = new Dictionary<Collider, AmmoInspectionMask>();
+        static readonly Dictionary<Renderer, AmmoInspectionMask> byRenderer = new Dictionary<Renderer, AmmoInspectionMask>();
         readonly Vehicle owner;
         readonly Transform replacement;
         readonly HashSet<GameAmmoRack> racks = new HashSet<GameAmmoRack>();
@@ -55,7 +57,7 @@ namespace Kare.BV
                 if (enable == null || enable.ReturnType != typeof(bool) || groupState == null || groupMembers == null)
                     throw new MissingMethodException("RaycastColliderGroup.EnableChildren/state");
                 harmony.Patch(method, postfix: new HarmonyMethod(typeof(AmmoInspectionMask), nameof(AfterSpawn)));
-                harmony.Patch(enable, postfix: new HarmonyMethod(typeof(AmmoInspectionMask), nameof(AfterEnableChildren)));
+                harmony.Patch(enable, prefix: new HarmonyMethod(typeof(AmmoInspectionMask), nameof(BeforeEnableChildren)), postfix: new HarmonyMethod(typeof(AmmoInspectionMask), nameof(AfterEnableChildren)));
                 installed = true;
                 MelonLogger.Msg("[T80BV] ammo visual and hit proxy filters ready");
             }
@@ -145,6 +147,9 @@ namespace Kare.BV
         {
             if (!ValidHit(c, slot))
                 return;
+            if (byHit.TryGetValue(c, out var previous) && previous != this)
+                previous.ForgetHit(c);
+            byHit[c] = this;
             if (!suppressedHits.TryGetValue(c, out var original))
                 suppressedHits.Add(c, original = new OriginalHit { enabled = c.enabled });
             original.slot = slot;
@@ -171,6 +176,7 @@ namespace Kare.BV
                 c.enabled = enabled;
             }
             suppressedHits.Remove(c);
+            byHit.Remove(c);
         }
         void RefreshHits()
         {
@@ -194,20 +200,31 @@ namespace Kare.BV
         {
             staleHits.Clear();
             foreach (var entry in suppressedHits)
-                if (!ValidHit(entry.Key, entry.Value.slot))
-                    staleHits.Add(entry.Key);
-                else if (entry.Key.enabled)
-                    entry.Key.enabled = false;
-            foreach (var c in staleHits)
-                ForgetHit(c);
+            {
+                var c = entry.Key;
+                if (!c) staleHits.Add(c);
+                else if (c.enabled)
+                {
+                    if (ValidHit(c, entry.Value.slot)) c.enabled = false;
+                    else staleHits.Add(c);
+                }
+            }
+            foreach (var c in staleHits) ForgetHit(c);
             staleHits.Clear();
         }
-        static void AfterEnableChildren()
+        static void BeforeEnableChildren(RaycastColliderGroup.State ___currentState, out bool __state)
         {
-            // GHPC explicitly re-enables its raycast proxy layer before queries.
-            // Only re-mask tracked native round/charge proxies of this vehicle.
-            foreach (var mask in all)
-                mask.StepHits();
+            __state = ___currentState != RaycastColliderGroup.State.Enabled;
+        }
+        static void AfterEnableChildren(bool __state, List<Collider> ___childColliders)
+        {
+            if (!__state || byHit.Count == 0 || ___childColliders == null) return;
+            foreach (var c in ___childColliders)
+            {
+                if (!c || !byHit.TryGetValue(c, out var mask)) continue;
+                if (mask.ValidHit(c, mask.suppressedHits[c].slot)) c.enabled = false;
+                else mask.ForgetHit(c);
+            }
         }
         void AddSlot(Transform slot, Dictionary<Renderer, Transform> found)
         {
@@ -245,6 +262,9 @@ namespace Kare.BV
         {
             if (!Valid(r, slot))
                 return;
+            if (byRenderer.TryGetValue(r, out var previous) && previous != this)
+                previous.Forget(r);
+            byRenderer[r] = this;
             if (!hidden.TryGetValue(r, out var original))
                 hidden.Add(r, original = new Original { off = r.forceRenderingOff });
             original.slot = slot;
@@ -258,6 +278,7 @@ namespace Kare.BV
             if (r)
                 r.forceRenderingOff = original.off;
             hidden.Remove(r);
+            byRenderer.Remove(r);
         }
         internal void Refresh(Dictionary<Renderer, Transform> current)
         {
@@ -281,10 +302,15 @@ namespace Kare.BV
         {
             stale.Clear();
             foreach (var entry in hidden)
-                if (!Valid(entry.Key, entry.Value.slot))
-                    stale.Add(entry.Key);
-                else if (!entry.Key.forceRenderingOff)
-                    entry.Key.forceRenderingOff = true;
+            {
+                var r = entry.Key;
+                if (!r) stale.Add(r);
+                else if (!r.forceRenderingOff)
+                {
+                    if (Valid(r, entry.Value.slot)) r.forceRenderingOff = true;
+                    else stale.Add(r);
+                }
+            }
             foreach (var r in stale)
                 Forget(r);
             stale.Clear();
@@ -296,14 +322,33 @@ namespace Kare.BV
                 return;
             try
             {
-                foreach (var mask in all)
-                    if (!mask.OwnedRack(__instance))
-                        mask.HandleSpawn(__instance, __1, __result);
+                // The native pool may hand a visual to another vehicle. Release its
+                // old flags first, even if the new rack belongs to an unmodified tank.
+                ReleasePooled(__result);
+                if (__result.TryGetComponent<AmmoStoredVisual>(out var round) && round.ChargeVisual)
+                    ReleasePooled(round.ChargeVisual.gameObject);
                 foreach (var mask in all)
                     if (mask.OwnedRack(__instance))
+                    {
                         mask.HandleSpawn(__instance, __1, __result);
+                        break;
+                    }
             }
             catch (Exception e) { MelonLogger.Warning("[T80BV] ammo visual callback: " + e.Message); }
+        }
+        static readonly List<Renderer> pooledRenderers = new List<Renderer>();
+        static readonly List<Collider> pooledColliders = new List<Collider>();
+        static void ReleasePooled(GameObject root)
+        {
+            if (all.Count == 0 || (byRenderer.Count == 0 && byHit.Count == 0)) return;
+            root.GetComponentsInChildren(true, pooledRenderers);
+            foreach (var r in pooledRenderers)
+                if (r && byRenderer.TryGetValue(r, out var old)) old.Forget(r);
+            pooledRenderers.Clear();
+            root.GetComponentsInChildren(true, pooledColliders);
+            foreach (var c in pooledColliders)
+                if (c && byHit.TryGetValue(c, out var previous)) previous.ForgetHit(c);
+            pooledColliders.Clear();
         }
         internal void HandleSpawn(GameAmmoRack rack, Transform slot, GameObject spawned)
         {
@@ -323,20 +368,9 @@ namespace Kare.BV
             }
             else
             {
-                // A recycled object assigned to another vehicle must inherit none
-                // of our visibility overrides. Only restore entries we own.
-                foreach (var r in spawned.GetComponentsInChildren<Renderer>(true))
-                    Forget(r);
-                foreach (var c in spawned.GetComponentsInChildren<Collider>(true))
-                    ForgetHit(c);
+                ReleasePooled(spawned);
                 if (spawned.TryGetComponent<AmmoStoredVisual>(out var visual) && visual.ChargeVisual)
-                {
-                    foreach (var r in visual.ChargeVisual.GetComponentsInChildren<Renderer>(true))
-                        Forget(r);
-                    foreach (var c in visual.ChargeVisual.GetComponentsInChildren<Collider>(true))
-                        ForgetHit(c);
-                }
-                Step();
+                    ReleasePooled(visual.ChargeVisual.gameObject);
             }
         }
         internal int Count => hidden.Count;
@@ -345,8 +379,10 @@ namespace Kare.BV
         internal void Release()
         {
             foreach (var entry in hidden)
-                if (entry.Key)
-                    entry.Key.forceRenderingOff = entry.Value.off;
+            {
+                byRenderer.Remove(entry.Key);
+                if (entry.Key) entry.Key.forceRenderingOff = entry.Value.off;
+            }
             staleHits.Clear();
             staleHits.AddRange(suppressedHits.Keys);
             foreach (var c in staleHits)

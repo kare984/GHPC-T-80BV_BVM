@@ -18,7 +18,11 @@ namespace Kare.BV
         {
             internal bool enabled; internal RaycastColliderGroup group;
         }
-        static readonly HashSet<NativeHitMask> masks = new HashSet<NativeHitMask>();
+        // The renderer and physical hull can be detached from the vehicle at runtime.
+        // Index both the owning vehicle and its captured game groups, not display names.
+        static readonly Dictionary<Vehicle, NativeHitMask> owners = new Dictionary<Vehicle, NativeHitMask>();
+        static readonly Dictionary<RaycastColliderGroup, NativeHitMask> byGroup = new Dictionary<RaycastColliderGroup, NativeHitMask>();
+        static readonly Dictionary<Collider, NativeHitMask> byHit = new Dictionary<Collider, NativeHitMask>();
         static readonly System.Reflection.FieldInfo members = AccessTools.Field(typeof(RaycastColliderGroup), "childColliders");
         static readonly System.Reflection.FieldInfo children = AccessTools.Field(typeof(RaycastColliderGroup), "childGroups");
         static readonly System.Reflection.FieldInfo state = AccessTools.Field(typeof(RaycastColliderGroup), "currentState");
@@ -44,7 +48,8 @@ namespace Kare.BV
             var enable = AccessTools.Method(typeof(RaycastColliderGroup), "EnableChildren");
             if (enable == null || members == null || state == null)
                 throw new MissingMethodException("Game raycast group lifecycle unavailable");
-            harmony.Patch(enable, postfix: new HarmonyMethod(typeof(NativeHitMask), nameof(AfterEnable)));
+            harmony.Patch(enable, prefix: new HarmonyMethod(typeof(NativeHitMask), nameof(BeforeEnable)),
+                postfix: new HarmonyMethod(typeof(NativeHitMask), nameof(AfterEnable)));
 
             installed = true;
         }
@@ -55,7 +60,7 @@ namespace Kare.BV
             this.owner = owner;
             this.art = art;
             this.ammo = ammo;
-            masks.Add(this);
+            owners[owner] = this;
         }
         bool Peer(Transform t)
         {
@@ -159,6 +164,7 @@ namespace Kare.BV
                 tracked[c] = saved = new Saved { enabled = c.enabled, group = g };
             else if (g)
                 saved.group = g;
+            byHit[c] = this;
             if (c.enabled)
                 c.enabled = false;
         }
@@ -167,6 +173,7 @@ namespace Kare.BV
             if (!OwnGroup(g))
                 return;
             groups.Add(g);
+            byGroup[g] = this;
             if (members.GetValue(g) is List<Collider> list)
                 foreach (var c in list)
                     Mask(c, g);
@@ -176,6 +183,11 @@ namespace Kare.BV
             if (!tracked.TryGetValue(c, out var saved))
                 return;
             tracked.Remove(c);
+            if (byHit.TryGetValue(c, out var binding))
+            {
+                if (binding != this) return;
+                byHit.Remove(c);
+            }
             if (!c || ammo?.OwnsHit(c) == true)
                 return;
             var g = current ? current : saved.group;
@@ -190,17 +202,25 @@ namespace Kare.BV
             if (!group || Peer(group.transform) || group.transform.IsChildOf(art))
                 return;
             groups.Add(group);
+            byGroup[group] = this;
             if (!(children?.GetValue(group) is List<RaycastColliderGroup> nested))
                 return;
             foreach (var child in nested)
                 if (child && !groups.Contains(child))
                     Gather(child);
         }
+        bool LostGroup(RaycastColliderGroup g)
+        {
+            if (OwnGroup(g)) return false;
+            if (byGroup.TryGetValue(g, out var active) && active == this)
+                byGroup.Remove(g);
+            return true;
+        }
         internal void Refresh()
         {
             if (!owner || !art)
                 return;
-            groups.RemoveWhere(g => !OwnGroup(g));
+            groups.RemoveWhere(LostGroup);
             groupBuffer.Clear();
             owner.GetComponentsInChildren(true, groupBuffer);
             foreach (var g in groupBuffer)
@@ -223,7 +243,7 @@ namespace Kare.BV
             foreach (var c in colliderBuffer)
                 if (Eligible(c) && c.GetComponentInParent<Vehicle>(true) == owner)
                     Mask(c, null);
-            Step();
+            Enforce(true);
             if (last != tracked.Count)
             {
                 last = tracked.Count;
@@ -238,38 +258,68 @@ namespace Kare.BV
                     ++n;
             return n;
         }
-        internal void Step()
+        internal void Step() => Enforce(false);
+        void Enforce(bool audit)
         {
+            // Ownership and eligibility are fully reconciled by Refresh. Check an
+            // override immediately if anything actually makes it hittable again.
             stale.Clear();
-            foreach (var entry in tracked)
+            foreach (var c in tracked.Keys)
             {
-                var c = entry.Key;
-                if (!Eligible(c))
-                    stale.Add(c);
-                else if (c.enabled)
-                    c.enabled = false;
+                if (!c) stale.Add(c);
+                else if (audit || c.enabled)
+                {
+                    if (!Eligible(c)) stale.Add(c);
+                    else if (c.enabled) c.enabled = false;
+                }
             }
-            foreach (var c in stale)
-                Forget(c);
+            foreach (var c in stale) Forget(c);
             stale.Clear();
         }
-        static void AfterEnable(RaycastColliderGroup __instance)
+        static void BeforeEnable(RaycastColliderGroup.State ___currentState, out bool __state)
         {
-            foreach (var mask in masks)
+            __state = ___currentState != RaycastColliderGroup.State.Enabled;
+        }
+        static void AfterEnable(RaycastColliderGroup __instance, bool __state, List<Collider> ___childColliders)
+        {
+            // Repeated requests only extend GHPC's four-frame lease. No collider
+            // changed. Do not walk the fleet on a camera ray or every projectile.
+            if (!__state || owners.Count == 0 || !__instance || ___childColliders == null) return;
+            byGroup.TryGetValue(__instance, out var mask);
+            var current = __instance.GetComponentInParent<Vehicle>(true);
+            if (current && (mask == null || mask.owner != current))
+                owners.TryGetValue(current, out mask);
+            bool owned = mask != null && mask.OwnGroup(__instance);
+            if (owned)
             {
-                if (mask.OwnGroup(__instance))
-                    mask.MaskGroup(__instance);
-                else if (__instance && __instance.GetComponentInParent<Vehicle>(true) is Vehicle v && v && v != mask.owner &&
-                    members.GetValue(__instance) is List<Collider> list)
-                    foreach (var c in list)
-                        if (c && mask.tracked.ContainsKey(c))
-                            mask.Forget(c, __instance);
-                mask.Step();
+                mask.groups.Add(__instance);
+                byGroup[__instance] = mask;
+            }
+            foreach (var c in ___childColliders)
+            {
+                if (!c) continue;
+                if (byHit.TryGetValue(c, out var previous))
+                {
+                    if (previous == mask && owned && mask.Eligible(c))
+                    {
+                        previous.tracked[c].group = __instance;
+                        if (c.enabled) c.enabled = false;
+                        continue;
+                    }
+                    if (current || !previous.Eligible(c))
+                        previous.Forget(c, __instance);
+                    else if (!owned && c.enabled) c.enabled = false;
+                }
+                if (owned) mask.Mask(c, __instance);
             }
         }
         internal void Release()
         {
-            masks.Remove(this);
+            if (owners.TryGetValue(owner, out var active) && active == this)
+                owners.Remove(owner);
+            foreach (var g in groups)
+                if (byGroup.TryGetValue(g, out var bound) && bound == this)
+                    byGroup.Remove(g);
             stale.Clear();
             stale.AddRange(tracked.Keys);
             foreach (var c in stale)

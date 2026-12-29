@@ -14,7 +14,7 @@ using MelonLoader.Utils;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[assembly: MelonInfo(typeof(Kare.BV.VehicleMod), "T-80BV / T-80BVM / T-80BVRM", "0.3.1", "kare984")]
+[assembly: MelonInfo(typeof(Kare.BV.VehicleMod), "T-80BV / T-80BVM / T-80BVRM", "0.3.2", "kare984")]
 [assembly: MelonGame("Radian Simulations LLC", "GHPC")]
 
 namespace Kare.BV

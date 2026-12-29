@@ -1,14 +1,14 @@
 # T-80BV / T-80BVM / T-80BVRM · Gunner, HEAT, PC!
 
-[简体中文](README.zh-CN.md) · [Download the full package v0.3.1](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.1/T-80BV-BVM-0.3.1-full.zip) · [Release notes](CHANGELOG.md) · [Report an issue](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
+[简体中文](README.zh-CN.md) · [Download the full package v0.3.2](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.2/T-80BV-BVM-0.3.2-full.zip) · [Release notes](CHANGELOG.md) · [Report an issue](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
 
-**v0.3.1**
+**v0.3.2**
 
-- All 29 Arena-M rounds now sit in their own launcher openings on the T-80BVRM. The caps use B3A dimensions and the bodies fit two socket depths. A launch leaves the correct socket empty and the panel tracks ammunition by sector.
-- Each of the nine rubber curtains and its retaining strip now disappear with the corresponding turret Relikt block, including in the after-action review.
-- The BVRM convoy switch now controls four hull markers. Each tail light sits in its own housing. Removed the floating number plate and red glow and kept the original turret headlight. The caps share the turret finish, and the exterior follows the vehicle’s heat in thermal views.
-- On all three T-80s, smoke grenades leave each tube along its own axis. The game still supplies the launch speed, vehicle motion and two salvos of four.
-- Hitboxes now follow hull and turret movement before the game checks each batch of impacts. This fixes a one-frame delay. Armor values, damage rules and ammunition settings are unchanged.
+- The T-80BVRM commander now has a separate thermal view. Leaving the commander’s window restores the original field of view for exterior night vision.
+- In the BVRM commander’s window, press / for the NSVT and use the game’s rangefinder control. Range and ammunition appear separately. The main gun keeps its previous reading. The AI checks that the range came from its current target.
+- The sight now follows the PKT feed when you switch to the coaxial machine gun and resumes using the loaded round when you switch back.
+- Vehicles now stagger periodic model checks. When a sight, shot or inspection activates a group of colliders, only that group needs a fresh check.
+- Reused ammunition models shed the previous vehicle’s visibility settings. Armor, loadouts, damage and preferences are unchanged.
 
 Compare the three tanks in the showcase or replace stock T-80Bs by platoon. Only BV replacement is enabled by default. To try the BVRM, spawn `T80BVRM` or set its weight to 100 and both other weights to 0.
 
@@ -184,6 +184,6 @@ Install the .NET 8 SDK. In PowerShell, run the following from the repository roo
 .\build.ps1 -Bin "D:\Games\Gunner HEAT PC\Bin"
 ```
 
-The build reads GHPC and MelonLoader references from that folder and writes `Staging/Mods/T80BV.dll`. Install the matching [full ZIP](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.1/T-80BV-BVM-0.3.1-full.zip) for meshes and textures, then replace the DLL in `Bin/Mods`. GitHub source archives contain the build inputs only.
+The build reads GHPC and MelonLoader references from that folder and writes `Staging/Mods/T80BV.dll`. Install the matching [full ZIP](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.2/T-80BV-BVM-0.3.2-full.zip) for meshes and textures, then replace the DLL in `Bin/Mods`. GitHub source archives contain the build inputs only.
 
 An unofficial GHPC mod by KARE. Game and third-party assets belong to their respective owners.

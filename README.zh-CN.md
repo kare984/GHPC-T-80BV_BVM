@@ -1,14 +1,14 @@
 # T-80BV / T-80BVM / T-80BVRM · Gunner, HEAT, PC!
 
-[English](README.md) · [下载完整包 v0.3.1](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.1/T-80BV-BVM-0.3.1-full.zip) · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
+[English](README.md) · [下载完整包 v0.3.2](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.2/T-80BV-BVM-0.3.2-full.zip) · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
 
-**v0.3.1**
+**v0.3.2**
 
-- T-80BVRM 的 29 枚竞技场 M 拦截弹逐孔对位。端盖沿用 B3A 的尺寸，弹体适配两种槽深。发射后对应的孔位露空，仪表按方向扣减余弹。
-- 炮塔正面的九片橡胶挡板和压条分别跟随各自的化石爆反。触发哪一块，哪一片就随之脱落，战后回放也会显示。
-- BVRM 的车队灯只控制车体前后四盏标志灯。左右尾灯各自对准灯座，清除炮塔上悬空的编号牌和红光，保留原有普通大灯。端盖沿用炮塔漆面，车身和端盖的热像亮度跟随车辆状态。
-- 三款 T-80 的烟雾弹从各自管口沿管轴发射。两组各四发，保留游戏原有初速和车辆运动影响。
-- 车辆行驶和转塔时，在游戏处理弹丸前同步受击模型，修复命中位置滞后一帧的问题。装甲参数、伤害规则和配弹保持不变。
+- T-80BVRM 的车长热像和舱外夜视各用独立视角。退出车长窗时，舱外夜视恢复原有视野。
+- 在 BVRM 车长窗内按 / 操作 NSVT，再按游戏测距键。距离和机枪余弹分开显示，主炮保留原读数。自动操作时，机枪会先确认测距命中了当前目标。
+- 修正切换 PKT 并列机枪时仍沿用主炮弹种的问题。切回主炮后，瞄具会重新读取当前炮弹。
+- 多辆车同时出场时，各车错开检查模型的时间。观察、射击和查看内构时，游戏只复查本次重新启用的那组碰撞体。
+- 弹药模型被游戏回收再用时会解除原车的隐藏状态。装甲、配弹、伤害和原有配置保持不变。
 
 在展示场并排查看三款车，也可以在任务中按小队替换原版 T-80B。首次安装默认只启用 BV 替换。要试 BVRM，可直接生成 `T80BVRM`，或在下方配置中将 BVRM 设为 100、BV 和 BVM 设为 0。
 
@@ -200,6 +200,6 @@ BVRM 与下文 BVM 的 12 种弹药和预设数量相同。初始装载为 3BM60
 .\build.ps1 -Bin "D:\Games\Gunner HEAT PC\Bin"
 ```
 
-构建脚本引用本机 GHPC 和 MelonLoader，输出 `Staging/Mods/T80BV.dll`。先用[同版本完整包](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.1/T-80BV-BVM-0.3.1-full.zip)安装网格与贴图，再替换 `Bin/Mods` 下的同名 DLL。GitHub 自动生成的源码包只包含编译所需的项目文件。
+构建脚本引用本机 GHPC 和 MelonLoader，输出 `Staging/Mods/T80BV.dll`。先用[同版本完整包](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.2/T-80BV-BVM-0.3.2-full.zip)安装网格与贴图，再替换 `Bin/Mods` 下的同名 DLL。GitHub 自动生成的源码包只包含编译所需的项目文件。
 
 KARE 制作的 GHPC 非官方模组。游戏及第三方素材的权利归各自权利人所有。

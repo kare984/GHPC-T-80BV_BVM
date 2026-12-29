@@ -73,7 +73,14 @@ namespace Kare.BV
                 string meters = (valid ? Mathf.RoundToInt(range).ToString("0000") : "----") +
                     (lang == "ZH" ? " 米" : lang == "EN" ? " m" : " м");
                 if (remote && selector == 3 && weapon && weapon.Feed)
-                    meters = "12.7   " + weapon.Feed.CurrentClipRemainingCount.ToString("00");
+                {
+                    var rounds = At(v, .589f, .899f, .187f, .059f);
+                    Ink = new Color(.022f, .025f, .021f, .88f);
+                    Draw(rounds, Texture2D.whiteTexture);
+                    Ink = Color.white;
+                    Preview.Add(new DrawItem { Text = "12.7   " + weapon.Feed.CurrentClipRemainingCount.ToString("00"),
+                        Rect = rounds, Color = text, FontSize = size, Station = true });
+                }
                 Preview.Add(new DrawItem { Text = meters, Rect = readout, Color = text, FontSize = size, Station = true });
             }
             ServicePanel(lang, v.x - 17*k, night, valid && range > 0, stabs, speed, hull, turret, weapon, selector, remote);

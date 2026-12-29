@@ -12,10 +12,14 @@ namespace Kare.BV
     {
         internal static readonly System.Reflection.MethodInfo SetRange = AccessTools.Method(typeof(FireControlSystem), "SetRange", new[] { typeof(float), typeof(bool) });
         static readonly RaycastHit[] Returns = new RaycastHit[64];
-        static void Prefix(FireControlSystem __instance)
+        static bool Prefix(FireControlSystem __instance)
         {
+            if (RoofStation.UsesRoofLaser(__instance)) return RoofStation.PreparePulse(__instance);
             __instance.GetComponentInParent<SosnaFireControl>(true)?.RefreshLaserPose(__instance);
+            return true;
         }
+
+        static void Postfix(FireControlSystem __instance) => RoofStation.FinishPulse(__instance);
 
         static bool IsBvm(FireControlSystem fcs) => fcs != null && fcs.GetComponentInParent<SosnaFireControl>(true) != null;
 
@@ -69,6 +73,7 @@ namespace Kare.BV
 
         static void AcceptRange(FireControlSystem fcs, float distance)
         {
+            if (RoofStation.RoofReturn(fcs, distance)) return;
             fcs.TargetRange = distance;
             var control = fcs.GetComponentInParent<SosnaFireControl>(true);
             if (control == null || !control.IsInstalled || control.MainFireControl != fcs || fcs.FcsFault || fcs.LaserOrigin == null)
@@ -113,9 +118,16 @@ namespace Kare.BV
 
         internal static bool Cast(Ray ray, out RaycastHit hit, float distance, LayerMask mask, FireControlSystem fcs)
         {
+            if (!CastSurface(ray, out hit, distance, mask, fcs)) return false;
+            RoofStation.CheckContact(fcs, hit);
+            return true;
+        }
+
+        static bool CastSurface(Ray ray, out RaycastHit hit, float distance, LayerMask mask, FireControlSystem fcs)
+        {
             bool found = RaycastColliderUtils.Raycast(ray, out hit, distance, mask);
             var owner = fcs.GetComponentInParent<SosnaFireControl>(true);
-            if (owner == null || !owner.IsInstalled || owner.MainFireControl != fcs || !found)
+            if (owner == null || !owner.IsInstalled || (owner.MainFireControl != fcs && !RoofStation.UsesRoofLaser(fcs)) || !found)
                 return found;
             var vehicle = owner.GetComponent<GHPC.Vehicle.Vehicle>();
             if (!hit.collider.isTrigger && !IsOwn(hit.collider, owner, vehicle))

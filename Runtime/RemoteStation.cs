@@ -31,6 +31,97 @@ namespace Kare.BV
         internal WeaponSystem RemoteGun => remote ? gun : null;
         internal bool RemoteStabilized => control && control.StabsActive;
 
+        static readonly FieldInfo Queued = AccessTools.Field(typeof(FireControlSystem), "_laseQueued");
+        float nextMeasure;
+        int requestedFrame = -1;
+        bool measured, automaticPulse;
+        Ray queuedRay;
+        Unit pulseContact;
+        float surfaceReturn;
+        internal bool HasRoofRange => measured && RemoteReady && !control.Damaged &&
+            !control.RangeInvalid && control.ReportedRange > 0f &&
+            Mathf.Abs(control.ReportedRange - control.TargetRange) < .02f;
+
+        internal void RangeFromWindow(Vector3 origin, Vector3 look)
+        {
+            if (!RemoteReady || control.Damaged || look.sqrMagnitude < .01f || !control.LaserOrigin) return;
+            queuedRay = new Ray(origin, look);
+            pulseContact = candidate;
+            automaticPulse = candidate != null;
+            surfaceReturn = -1;
+            requestedFrame = Time.frameCount;
+            control.Lase();
+        }
+
+        internal static bool UsesRoofLaser(FireControlSystem system) =>
+            system && mounts.TryGetValue(system, out var station) && station && station.remote;
+
+        // GHPC queues this request. The cupola is free to turn in the meantime.
+        // Restore the player's sight line just before the native pulse, or read
+        // the current position of the same contact for an automatic request.
+        internal static bool PreparePulse(FireControlSystem system)
+        {
+            if (!mounts.TryGetValue(system, out var s) || !s || !s.remote) return true;
+            var target = s.pulseContact;
+            if (s.requestedFrame < 0 || !s.RemoteReady || system.Damaged ||
+                (s.automaticPulse && (target != s.candidate || !Eligible(s.owner, target))))
+            {
+                s.ClearRange();
+                Queued?.SetValue(system, false);
+                return false;
+            }
+            Vector3 origin = s.automaticPulse ? s.emitter.position : s.queuedRay.origin;
+            Vector3 direction = s.automaticPulse ? target.Center.position - origin : s.queuedRay.direction;
+            system.LaserOrigin.SetPositionAndRotation(origin, Quaternion.LookRotation(direction, s.azimuth.up));
+            return true;
+        }
+
+        // Only the distance from the game's actual surface hit can be used.
+        // A closer smoke return or a ray that passed the target cannot authorize fire.
+        internal static void CheckContact(FireControlSystem system, RaycastHit hit)
+        {
+            if (!mounts.TryGetValue(system, out var s) || !s || !s.automaticPulse || !s.pulseContact) return;
+            Unit struck = CodeUtils.GetParentUnitFollowAware(hit.collider.transform);
+            if (!struck) struck = SosnaTargetBox.ResolveOwner(hit.collider);
+            if (struck == s.pulseContact) s.surfaceReturn = hit.distance;
+        }
+
+        internal static bool RoofReturn(FireControlSystem system, float distance)
+        {
+            if (!mounts.TryGetValue(system, out var s) || !s || !s.remote) return false;
+            if (s.requestedFrame < 0 || !s.RemoteReady || system.Damaged ||
+                (s.automaticPulse && (s.pulseContact != s.candidate ||
+                    !s.pulseContact || Mathf.Abs(distance - s.surfaceReturn) > .01f))) return true;
+            system.TargetRange = distance;
+            s.measured = true;
+            s.nextMeasure = Time.time + 1.25f;
+            s.requestedFrame = -1;
+            s.pulseContact = null;
+            return true;
+        }
+
+        internal static void FinishPulse(FireControlSystem system)
+        {
+            if (mounts.TryGetValue(system, out var s) && s && s.remote && s.requestedFrame >= 0)
+            {
+                s.ClearRange();
+                s.nextMeasure = Time.time + .38f;
+            }
+        }
+        void ClearRange()
+        {
+            if (requestedFrame >= 0 && control) Queued?.SetValue(control, false);
+            requestedFrame = -1;
+            pulseContact = null;
+            automaticPulse = false;
+            if (measured && control) control.TargetRange = 0;
+            measured = false;
+            nextMeasure = 0;
+        }
+        // Always compare to the actual aim requested of the mount by the game.
+        Vector3 TrainedDirection(Vector3 look) => HasRoofRange && control.CurrentRange > 0f ?
+            control.CompensatedWeaponVector(false).normalized : look;
+
         void EnableRemote()
         {
             observer = owner.GetComponent<SosnaFireControl>();
@@ -43,6 +134,7 @@ namespace Kare.BV
         internal void ReleaseRemote()
         {
             if (!remote) return;
+            ClearRange();
             Trigger(false);
             ForgetContact();
             resumeAt = Time.time + .4f;
@@ -75,6 +167,7 @@ namespace Kare.BV
 
         void ForgetContact()
         {
+            if (!ReferenceEquals(candidate, null)) ClearRange();
             candidate = null;
             burstShots = 0;
             nextBurst = 0;
@@ -152,8 +245,10 @@ namespace Kare.BV
                     Train(elevation.forward);
                     return;
                 }
+                if (HasRoofRange)
+                    look = (CameraManager.MainCam.transform.position + look * control.ReportedRange - emitter.position).normalized;
                 Train(look);
-                Trigger(fire && Vector3.Dot(elevation.forward, look) > .9998f);
+                Trigger(fire && Vector3.Dot(emitter.forward, TrainedDirection(look)) > .9998f);
                 return;
             }
             var ai = owner.InfoBroker?.AI;
@@ -182,9 +277,17 @@ namespace Kare.BV
                 ForgetContact();
                 return;
             }
-            Vector3 aim = (candidate.Center.position - elevation.position).normalized;
+            Vector3 aim = (candidate.Center.position - emitter.position).normalized;
             Train(aim);
-            bool aligned = Vector3.Dot(emitter.forward, aim) > .99996f;
+            bool aligned = Vector3.Dot(emitter.forward, TrainedDirection(aim)) > .99996f;
+            // The existing confirmed-contact and visibility checks remain in
+            // charge. Request a native return only after the mount has slewed.
+            if (aligned && Time.time >= nextMeasure && requestedFrame < 0 && !control.Damaged)
+            {
+                RangeFromWindow(emitter.position, aim);
+                nextMeasure = Time.time + (HasRoofRange ? 1.25f : .38f);
+            }
+            if (control.Damaged || !HasRoofRange) aligned = false;
             if (Trigger(aligned && Time.time >= nextBurst, candidate) && ++burstShots >= 5)
             {
                 burstShots = 0;

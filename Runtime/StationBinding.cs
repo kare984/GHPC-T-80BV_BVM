@@ -101,6 +101,8 @@ namespace Kare.BV
             }
         }
         WeaponSystem gun, pkt;
+        WeaponSystemInfo linkedCoax;
+        bool oldCoaxExclusion;
         internal bool Uses(CameraSlot slot) => slot && (slot == day || slot == night || (sosna && sosna.IsScopeRendering));
         void Position(CameraSlot slot, Vector3 glass)
         {
@@ -173,7 +175,18 @@ namespace Kare.BV
                     weapon.Fired += Recoil;
                 }
                 else
+                {
                     pkt = weapon;
+                    // The BV donor excludes the PKT from the crew's selection
+                    // callback. Let GHPC bind the selected feed and restore the
+                    // main round through the same path on the way back.
+                    if (info.FCS && info.FCS == weapon.FCS)
+                    {
+                        linkedCoax = info;
+                        oldCoaxExclusion = info.ExcludeFromFcsUpdates;
+                        info.ExcludeFromFcsUpdates = false;
+                    }
+                }
             }
         }
         void Recoil(AmmoType round, LiveRound shot)
@@ -266,6 +279,7 @@ namespace Kare.BV
             for (int i = 0; i < indicators.Count; i++)
                 if (indicators[i])
                     indicators[i].enabled = visible[i];
+            if (linkedCoax != null) linkedCoax.ExcludeFromFcsUpdates = oldCoaxExclusion;
             thermal?.Release();
             if (sosna)
                 UnityEngine.Object.Destroy(sosna);

@@ -86,7 +86,38 @@ namespace Kare.BV
             }
         }
 
-        CameraSlot head, intensifier, previous;
+        CameraSlot head, intensifier, previous, exteriorNight;
+        // The exterior NODs must keep their native FOV, light-mode events and
+        // intensifier volumes, including when a mission starts at night.
+        CameraSlot RemoteThermal(CameraSlot exterior)
+        {
+            var root = new GameObject("BVRM commander thermal");
+            root.SetActive(false);
+            root.transform.SetParent(head.transform.parent, false);
+            root.transform.localPosition = head.transform.localPosition;
+            root.transform.localRotation = head.transform.localRotation;
+            var slot = root.AddComponent<CameraSlot>();
+            slot.DirectAttachOnly = true;
+            slot.IsExterior = slot.AllowFreeLook = true;
+            slot.IsLinkedNightSight = true;
+            slot.LinkedDaySight = head;
+            slot.HitZone = exterior.HitZone;
+            slot.ExclusiveItems = Array.Empty<GameObject>();
+            slot.ExclusiveWeapons = Array.Empty<GHPC.Weapons.WeaponSystem>();
+            slot.ZeroScaleItems = Array.Empty<Transform>();
+            MakeThermal(slot, null, null);
+            root.SetActive(true);
+            return slot;
+        }
+
+        void OnDestroy()
+        {
+            if (exteriorNight && intensifier && exteriorNight != intensifier)
+            {
+                if (head && head.LinkedNightSight == intensifier) head.LinkedNightSight = exteriorNight;
+                Destroy(intensifier.gameObject);
+            }
+        }
         bool commanderEnabled, changingSlot, returnExterior, returnOrbit;
         int returnIndex;
         ViewState headState, nightState;
@@ -132,15 +163,20 @@ namespace Kare.BV
             return true;
         }
 
+        internal void LaseRemote()
+        {
+            if (cupola && TryRemoteView(out var look, out _))
+                cupola.RangeFromWindow(CameraManager.MainCam.transform.position, look);
+        }
+
         void BindCommander()
         {
             head = GetComponentsInChildren<CameraSlot>(true).FirstOrDefault(s =>
                 s.name == "commander head" && s.IsExterior && s.AllowFreeLook);
             if (head && head.LinkedNightSight && head.LinkedNightSight.VisionType == NightVisionType.Intensifier)
             {
-                intensifier = head.LinkedNightSight;
-                if (Remote)
-                    MakeThermal(intensifier, null, null);
+                exteriorNight = head.LinkedNightSight;
+                intensifier = Remote ? RemoteThermal(exteriorNight) : exteriorNight;
                 commanders.Add(head);
                 commanders.Add(intensifier);
             }
@@ -179,6 +215,7 @@ namespace Kare.BV
             returnOrbit = cm.ExteriorSlotWasNull;
             returnIndex = (int)ExteriorIndex.GetValue(cm);
             headState = new ViewState(head);
+            if (Remote) head.LinkedNightSight = intensifier;
             nightState = new ViewState(intensifier);
             machineGun = false;
             commanderEnabled = faceWindow = true;
@@ -342,6 +379,8 @@ namespace Kare.BV
             if (cupola) cupola.ReleaseRemote();
             commanderEnabled = faceWindow = machineGun = false;
             deniedUntil = 0;
+            if (head && head.LinkedNightSight == intensifier && exteriorNight)
+                head.LinkedNightSight = exteriorNight;
             headState?.Restore();
             nightState?.Restore();
             headState = nightState = null;
@@ -362,8 +401,10 @@ namespace Kare.BV
             var weapon = input?.CurrentPlayerWeapon?.Weapon ?? fcs.CurrentWeaponSystem;
             float speed = input?.CurrentPlayerChassis?.GetActualSpeed() * 3.6f ?? 0f;
             if (machineGun && cupola) weapon = cupola.RemoteGun;
+            var sightFcs = machineGun && weapon ? weapon.FCS : fcs;
+            bool valid = machineGun ? cupola && cupola.HasRoofRange : HasControl && !fcs.RangeInvalid;
             SosnaHud.Periscope(Remote ? Settings.RemoteWindowLanguage : Settings.CommanderLanguage, nv,
-                fcs.ReportedRange, HasControl && !fcs.RangeInvalid, machineGun && cupola ? cupola.RemoteStabilized : fcs.StabsActive,
+                sightFcs ? sightFcs.ReportedRange : 0, valid, machineGun && cupola ? cupola.RemoteStabilized : fcs.StabsActive,
                 speed, vehicle.RootTransform, fcs.TurretPlatform?.Transform ?? transform, weapon, SelectorState, Remote);
         }
     }

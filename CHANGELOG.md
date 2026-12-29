@@ -2,6 +2,20 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Releases](https://github.com/kare984/GHPC-T-80BV_BVM/releases)
 
+## v0.3.2
+
+- T-80BVRM 的车长热像和舱外夜视各用独立视角。退出车长窗时，舱外夜视恢复原有视野。
+- 在 BVRM 车长窗内按 / 操作 NSVT，再按游戏测距键。距离和机枪余弹分开显示，主炮保留原读数。自动操作时，机枪会先确认测距命中了当前目标。
+- 修正切换 PKT 并列机枪时仍沿用主炮弹种的问题。切回主炮后，瞄具会重新读取当前炮弹。
+- 多辆车同时出场时，各车错开检查模型的时间。观察、射击和查看内构时，游戏只复查本次重新启用的那组碰撞体。
+- 弹药模型被游戏回收再用时会解除原车的隐藏状态。装甲、配弹、伤害和原有配置保持不变。
+
+- The T-80BVRM commander now has a separate thermal view. Leaving the commander’s window restores the original field of view for exterior night vision.
+- In the BVRM commander’s window, press / for the NSVT and use the game’s rangefinder control. Range and ammunition appear separately. The main gun keeps its previous reading. The AI checks that the range came from its current target.
+- The sight now follows the PKT feed when you switch to the coaxial machine gun and resumes using the loaded round when you switch back.
+- Vehicles now stagger periodic model checks. When a sight, shot or inspection activates a group of colliders, only that group needs a fresh check.
+- Reused ammunition models shed the previous vehicle’s visibility settings. Armor, loadouts, damage and preferences are unchanged.
+
 ## v0.3.1
 
 - T-80BVRM 的 29 枚竞技场 M 拦截弹逐孔对位。端盖沿用 B3A 的尺寸，弹体适配两种槽深。发射后对应的孔位露空，仪表按方向扣减余弹。

@@ -71,7 +71,10 @@ namespace Kare.BV
             if (!control || !control.UsingCommander)
                 return true;
             if (!control.HasControl)
+            {
+                control.LaseRemote();
                 return false;
+            }
             control.AimCommander(__instance);
             return control.HasControl;
         }
