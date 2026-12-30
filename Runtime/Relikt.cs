@@ -71,7 +71,7 @@ namespace Kare.BV
                 armor.DetonatedObjects = Array.Empty<GameObject>();
                 live.Add(armor, new Block
                 {
-                    cover = skirt ? null : skin, insert = insert, parts = armor.UndetonatedObjects
+                    key=id, binding=this, cover = skirt ? null : skin, insert = insert, parts = armor.UndetonatedObjects
                 });
                 blocks.Add(armor);
             }

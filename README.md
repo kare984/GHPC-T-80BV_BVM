@@ -1,14 +1,12 @@
 # T-80BV / T-80BVM / T-80BVRM · Gunner, HEAT, PC!
 
-[简体中文](README.zh-CN.md) · [Download the full package v0.3.2](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.2/T-80BV-BVM-0.3.2-full.zip) · [Release notes](CHANGELOG.md) · [Report an issue](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
+[简体中文](README.zh-CN.md) · [Download the full package v0.3.3](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.3/T-80BV-BVM-0.3.3-full.zip) · [Release notes](CHANGELOG.md) · [Report an issue](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
 
-**v0.3.2**
+**v0.3.3**
 
-- The T-80BVRM commander now has a separate thermal view. Leaving the commander’s window restores the original field of view for exterior night vision.
-- In the BVRM commander’s window, press / for the NSVT and use the game’s rangefinder control. Range and ammunition appear separately. The main gun keeps its previous reading. The AI checks that the range came from its current target.
-- The sight now follows the PKT feed when you switch to the coaxial machine gun and resumes using the loaded round when you switch back.
-- Vehicles now stagger periodic model checks. When a sight, shot or inspection activates a group of colliders, only that group needs a fresh check.
-- Reused ammunition models shed the previous vehicle’s visibility settings. Armor, loadouts, damage and preferences are unchanged.
+- Each vehicle gets fitted netting, a wrapped barrel and a weathered winter finish. The BVM has separate cuts for its two armor kits.
+- When a reactive block goes off, netting over that block tears and darkens. The damage stays on that vehicle through changes of view and season.
+- The reinforced BVM net folds over the side bins and the BVRM rear panel uses the existing loop. Loose edges and tabs sway as the vehicle moves, turns and brakes. Torn panels keep moving around their remaining ties.
 
 Compare the three tanks in the showcase or replace stock T-80Bs by platoon. Only BV replacement is enabled by default. To try the BVRM, spawn `T80BVRM` or set its weight to 100 and both other weights to 0.
 
@@ -42,6 +40,21 @@ Run the game once, close it and edit the three sections in `UserData/MelonPrefer
 ~~~
 
 **One draw per platoon.** Each weight ranges from 0 to 100. If the total is below 100, the remainder keeps the T-80B. Above 100 the weights are normalized. With all three set to 100, a platoon gets a single variant with an equal chance of each. Other vehicle types, direct spawns and the showcase are unaffected.
+
+## Paint and seasonal netting
+
+![Summer, autumn and winter nets fitted to the T-80BV, T-80BVM and T-80BVRM](docs/images/seasonal-bv.jpg)
+
+After the first launch, close GHPC before editing `UserData/MelonPreferences.cfg`. Set each tank separately under `[T80BV]`, `[T80BVM]` or `[T80BVRM]`.
+
+| Setting | Default | Effect |
+| --- | --- | --- |
+| `Appearance Season` | `"Auto"` | Follow the scene or use `"Summer"` for spring and summer, `"Autumn"` for dry leaves or `"Winter"` for snow. |
+| `Summer Camouflage Net`, `Autumn Camouflage Net`, `Winter Camouflage Net` | `true` each | Set the corresponding season to `false` to stow the net. |
+| `Barrel Net` | `true` | Include the main gun wrap when the net is fitted. |
+| `Winter Paint` | `true` | Use worn white camouflage in winter. The net has a separate switch. |
+
+The nets are cosmetic. They add no hit surfaces or armor. Install the full package to include the new paint files.
 
 ## T-80BVRM
 
@@ -184,6 +197,6 @@ Install the .NET 8 SDK. In PowerShell, run the following from the repository roo
 .\build.ps1 -Bin "D:\Games\Gunner HEAT PC\Bin"
 ```
 
-The build reads GHPC and MelonLoader references from that folder and writes `Staging/Mods/T80BV.dll`. Install the matching [full ZIP](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.2/T-80BV-BVM-0.3.2-full.zip) for meshes and textures, then replace the DLL in `Bin/Mods`. GitHub source archives contain the build inputs only.
+The build reads GHPC and MelonLoader references from that folder and writes `Staging/Mods/T80BV.dll`. Install the matching [full ZIP](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.3/T-80BV-BVM-0.3.3-full.zip) for meshes and textures, then replace the DLL in `Bin/Mods`. GitHub source archives contain the build inputs only.
 
 An unofficial GHPC mod by KARE. Game and third-party assets belong to their respective owners.

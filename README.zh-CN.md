@@ -1,14 +1,12 @@
 # T-80BV / T-80BVM / T-80BVRM · Gunner, HEAT, PC!
 
-[English](README.md) · [下载完整包 v0.3.2](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.2/T-80BV-BVM-0.3.2-full.zip) · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
+[English](README.md) · [下载完整包 v0.3.3](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.3/T-80BV-BVM-0.3.3-full.zip) · [更新记录](CHANGELOG.md) · [问题反馈](https://github.com/kare984/GHPC-T-80BV_BVM/issues)
 
-**v0.3.2**
+**v0.3.3**
 
-- T-80BVRM 的车长热像和舱外夜视各用独立视角。退出车长窗时，舱外夜视恢复原有视野。
-- 在 BVRM 车长窗内按 / 操作 NSVT，再按游戏测距键。距离和机枪余弹分开显示，主炮保留原读数。自动操作时，机枪会先确认测距命中了当前目标。
-- 修正切换 PKT 并列机枪时仍沿用主炮弹种的问题。切回主炮后，瞄具会重新读取当前炮弹。
-- 多辆车同时出场时，各车错开检查模型的时间。观察、射击和查看内构时，游戏只复查本次重新启用的那组碰撞体。
-- 弹药模型被游戏回收再用时会解除原车的隐藏状态。装甲、配弹、伤害和原有配置保持不变。
+- 三款车各有专属伪装网、炮管网套与磨损冬漆。T-80BVM 两种装甲套件分别裁网。
+- 爆反动作时，覆盖对应区域的网片会撕裂、焦黑。切换视角或季节后仍保留这辆车的破口。
+- 挂点改为带底座的绳扣。加强型 BVM 的侧网沿储物箱上沿折下，BVRM 尾网系在原有挂环上。车动、转向、刹车时网边和碎布会摆动，受损后剩下的网片也会动。
 
 在展示场并排查看三款车，也可以在任务中按小队替换原版 T-80B。首次安装默认只启用 BV 替换。要试 BVRM，可直接生成 `T80BVRM`，或在下方配置中将 BVRM 设为 100、BV 和 BVM 设为 0。
 
@@ -49,6 +47,21 @@ BV 保留早期炮手热像。BVM 配备松树 U 和两套可选化石爆反。B
 ~~~
 
 **每个小队只抽一次。** 三项分别取 0–100。合计不足 100 时，余下概率保留 T-80B。合计超过 100 时按比例抽取。三项都设成 100 时，整队换成同一种车，每种机会为三分之一。小队中原有的其他车型不变，展示场和独立生成不受影响。
+
+## 涂装与季节伪装网
+
+![T-80BV、T-80BVM 和 T-80BVRM 的春夏、秋季和冬季外观](docs/images/seasonal-bv.jpg)
+
+首次运行后退出游戏，修改 `UserData/MelonPreferences.cfg`。在 `[T80BV]`、`[T80BVM]` 或 `[T80BVRM]` 下分别设置。
+
+| 设置 | 默认值 | 用途 |
+| --- | --- | --- |
+| `Appearance Season` | `"Auto"` | 跟随场景。也可指定 `"Summer"` 春夏绿叶、`"Autumn"` 秋季枯叶或 `"Winter"` 冬季雪地。 |
+| `Summer Camouflage Net`、`Autumn Camouflage Net`、`Winter Camouflage Net` | 各为 `true` | 将某一季的选项改为 `false` 可在该季节卸网。 |
+| `Barrel Net` | `true` | 挂网时同时装上主炮炮管网套。 |
+| `Winter Paint` | `true` | 冬季换用带磨损的白色涂装。伪装网可单独开关。 |
+
+网片只改变外观，不增加装甲和命中区域。请安装完整包，确保新涂装文件一并装入。
 
 ## T-80BVRM
 
@@ -200,6 +213,6 @@ BVRM 与下文 BVM 的 12 种弹药和预设数量相同。初始装载为 3BM60
 .\build.ps1 -Bin "D:\Games\Gunner HEAT PC\Bin"
 ```
 
-构建脚本引用本机 GHPC 和 MelonLoader，输出 `Staging/Mods/T80BV.dll`。先用[同版本完整包](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.2/T-80BV-BVM-0.3.2-full.zip)安装网格与贴图，再替换 `Bin/Mods` 下的同名 DLL。GitHub 自动生成的源码包只包含编译所需的项目文件。
+构建脚本引用本机 GHPC 和 MelonLoader，输出 `Staging/Mods/T80BV.dll`。先用[同版本完整包](https://github.com/kare984/GHPC-T-80BV_BVM/releases/download/v0.3.3/T-80BV-BVM-0.3.3-full.zip)安装网格与贴图，再替换 `Bin/Mods` 下的同名 DLL。GitHub 自动生成的源码包只包含编译所需的项目文件。
 
 KARE 制作的 GHPC 非官方模组。游戏及第三方素材的权利归各自权利人所有。

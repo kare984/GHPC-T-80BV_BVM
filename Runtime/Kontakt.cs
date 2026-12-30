@@ -11,8 +11,11 @@ namespace Kare.BV
         static readonly System.Reflection.FieldInfo eraFlag = AccessTools.Field(typeof(UniformArmor), "_isEra");
         static readonly Dictionary<UniformArmor, Block> live = new Dictionary<UniformArmor, Block>();
         readonly List<UniformArmor> blocks = new List<UniformArmor>(120);
+        internal readonly List<string> SpentTiles=new List<string>();
         sealed class Block
         {
+            internal string key;
+            internal GameHitBinding binding;
             internal MeshCollider cover, insert;
             internal GameObject[] parts;
         }
@@ -28,6 +31,7 @@ namespace Kare.BV
             if (!__instance || !__instance.IsDetonated || !live.TryGetValue(__instance, out var block))
                 return;
             live.Remove(__instance);
+            block.binding.SpentTiles.Add(block.key);
             if (block.cover)
                 block.cover.enabled = false;
             if (block.insert)
@@ -68,7 +72,7 @@ namespace Kare.BV
                 armor.SecondaryHeatRha = 0;
                 armor.UndetonatedObjects = new[] { art.gameObject, part.gameObject };
                 armor.DetonatedObjects = Array.Empty<GameObject>();
-                live.Add(armor, new Block { cover = skin, insert = active, parts = armor.UndetonatedObjects });
+                live.Add(armor, new Block { key=key, binding=this, cover = skin, insert = active, parts = armor.UndetonatedObjects });
                 blocks.Add(armor);
             }
             if (blocks.Count != 120)

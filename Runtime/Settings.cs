@@ -73,6 +73,9 @@ namespace Kare.BV
             rmCommanderLanguage = remote.CreateEntry("Commander Sight Language", "FCS", description: "车长窗语言。FCS 跟随炮手，或填 ZH、EN、RU。");
             rmPanel = remote.CreateEntry("FCS Panel Enabled", true, description: "显示炮手与车长的仪表和状态窗。");
             rmDial = remote.CreateEntry("Turret Azimuth Enabled", true, description: "显示炮塔方向指示器。");
+            Wardrobe.Register(Name,group);
+            Wardrobe.Register(Modern,modern);
+            Wardrobe.Register(Remote,remote);
             RemotePreferences.Register(remote);
             bvrmAmmo = new MagazinePlan.Profile(remote, VehicleVariant.BVRM);
             try

@@ -14,7 +14,7 @@ using MelonLoader.Utils;
 using UnityEngine;
 using UnityEngine.Rendering;
 
-[assembly: MelonInfo(typeof(Kare.BV.VehicleMod), "T-80BV / T-80BVM / T-80BVRM", "0.3.2", "kare984")]
+[assembly: MelonInfo(typeof(Kare.BV.VehicleMod), "T-80BV / T-80BVM / T-80BVRM", "0.3.3", "kare984")]
 [assembly: MelonGame("Radian Simulations LLC", "GHPC")]
 
 namespace Kare.BV
@@ -161,6 +161,7 @@ namespace Kare.BV
                 item.Release();
             sets.Clear();
             RoundCatalog.Release();
+            Loom.Clear();
 
             ConvoyGlass.Release();
         }
@@ -170,6 +171,8 @@ namespace Kare.BV
             if (!initialized)
                 return;
             float now = Time.realtimeSinceStartup;
+            if(sets.Count>0 && Wardrobe.Check(now))
+                foreach(var data in sets.Values)data.CheckCoat();
             if (now >= nextLookup)
             {
                 nextLookup = now + (Time.timeSinceLevelLoad < 5f ? .7f : 6f);

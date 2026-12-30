@@ -2,6 +2,16 @@
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Releases](https://github.com/kare984/GHPC-T-80BV_BVM/releases)
 
+## v0.3.3
+
+- 三款车各有专属伪装网、炮管网套与磨损冬漆。T-80BVM 两种装甲套件分别裁网。
+- 爆反动作时，覆盖对应区域的网片会撕裂、焦黑。切换视角或季节后仍保留这辆车的破口。
+- 挂点改为带底座的绳扣。加强型 BVM 的侧网沿储物箱上沿折下，BVRM 尾网系在原有挂环上。车动、转向、刹车时网边和碎布会摆动，受损后剩下的网片也会动。
+
+- Each vehicle gets fitted netting, a wrapped barrel and a weathered winter finish. The BVM has separate cuts for its two armor kits.
+- When a reactive block goes off, netting over that block tears and darkens. The damage stays on that vehicle through changes of view and season.
+- The reinforced BVM net folds over the side bins and the BVRM rear panel uses the existing loop. Loose edges and tabs sway as the vehicle moves, turns and brakes. Torn panels keep moving around their remaining ties.
+
 ## v0.3.2
 
 - T-80BVRM 的车长热像和舱外夜视各用独立视角。退出车长窗时，舱外夜视恢复原有视野。
